@@ -3,14 +3,14 @@ from flask_login import current_user, login_user, logout_user
 from sqlalchemy.exc import SQLAlchemyError
 
 import dao
-from SpaApp import app, login, db
+from SpaApp import app, login, db, admin
 from SpaApp.models import User, Customer, UserRole
 
 @app.route("/")
 def index():
     if current_user.is_authenticated:
         if current_user.role == UserRole.MANAGER:
-            return redirect('/manager')
+            return redirect('/admin')
         elif current_user.role == UserRole.RECEPTIONIST:
             return redirect('/receptionist')
         elif current_user.role == UserRole.TECHNICIAN:

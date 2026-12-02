@@ -26,7 +26,6 @@ class AppointmentStatus(enum.Enum):
     COMPLETED = 4
     CANCELLED = 5
     NO_SHOW_PENDING = 6
-    NO_SHOW = 7
 
 class PaymentMethod(enum.Enum):
     CASH = 1
