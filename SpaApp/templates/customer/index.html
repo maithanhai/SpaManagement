@@ -56,10 +56,6 @@
                 Trước
             </a>
         </li>
-        {% else %}
-        <li class="page-item disabled">
-            <span class="page-link">Trước</span>
-        </li>
         {% endif %}
 
         {% for p in pagination.iter_pages() %}
@@ -87,10 +83,6 @@
                href="/?page={{pagination.next_num}}&q={{q}}{%if cate_id%}&cate_id={{cate_id}}{%endif%}">
                 Sau
             </a>
-        </li>
-        {% else %}
-        <li class="page-item disabled">
-            <span class="page-link">Sau</span>
         </li>
         {% endif %}
     </ul>

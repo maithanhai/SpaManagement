@@ -1,7 +1,183 @@
 {% extends 'admin/master.html' %}
 
 {% block body %}
-{% if current_user.is_authenticated and current_user.role=='MANAGER'%}
-<h3 class="text-info text-center">CHÀO MỪNG ĐẾN VỚI TRANG THỐNG KÊ</h3>
-{% endif %}
+<div class="container-fluid py-3">
+    <div class="card mb-4">
+        <div class="card-body">
+            <form method="POST">
+                <div class="form-row align-items-end">
+                    <div class="col-md-3 mb-2">
+                        <label for="month">Tháng</label>
+                        <select id="month" name="month" class="custom-select">
+                            {% for i in range(1, 13) %}
+                            <option value="{{ i }}" {% if i == month %}selected{% endif %}>
+                                Tháng {{ i }}
+                            </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-3 mb-2">
+                        <label for="year">Năm</label>
+                        <input type="number" class="form-control"
+                               id="year" name="year"
+                               value="{{ year }}" min="2000" max="{{ current_year }}" required>
+                    </div>
+                    <div class="col-md-auto mb-2">
+                        <button type="submit" class="btn btn-success">Thống kê</button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+    <div class="row">
+        <div class="col-lg-6 mb-4">
+            <div class="card h-100">
+                <div class="card-body d-flex flex-column">
+                    <h4 class="font-weight-bold mb-3">Doanh thu dịch vụ theo danh mục</h4>
+                    {% if not total_revenue %}
+                    <p class="text-muted">Chưa có doanh thu trong tháng này.</p>
+                    {%else%}
+                    <p>Tổng doanh thu: <strong>{{ "{:,.0f}".format(total_revenue).replace(",", ".") }} VNĐ</strong></p>
+                    {% endif %}
+                    <div class="mt-auto" style="position: relative; height: 320px;">
+                        <canvas id="revenueChart" role="img" aria-label="Doanh thu theo danh mục"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-6 mb-4">
+            <div class="card h-100">
+                <div class="card-body d-flex flex-column">
+                    <h4 class="font-weight-bold mb-3">Tần suất sử dụng dịch vụ theo danh mục</h4>
+                    {% if not (stats_frequency | sum(attribute='frequency')) %}
+                    <p class="text-muted">Chưa có lượt sử dụng trong tháng này.</p>
+                    {% endif %}
+                    <div class="mt-auto" style="position: relative; height: 320px;">
+                        <canvas id="frequencyChart" role="img" aria-label="Tỷ trọng lượt sử dụng theo danh mục"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-6 mb-4">
+            <div class="card h-100">
+                <div class="card-body d-flex flex-column">
+                    <h4 class="font-weight-bold mb-3">Lịch hẹn theo kênh đặt lịch</h4>
+                    {% if not stats_channel %}
+                    <p class="text-muted">Chưa có lịch hẹn trong tháng này.</p>
+                    {% endif %}
+                    <div class="mt-auto" style="position: relative; height: 320px;">
+                        <canvas id="appointmentChart" role="img" aria-label="Số lịch hẹn theo kênh đặt lịch"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-6 mb-4">
+            <div class="card h-100">
+                <div class="card-body d-flex flex-column">
+                    <h4 class="font-weight-bold mb-3">Lượt thực hiện dịch vụ theo kỹ thuật viên</h4>
+                    {% if not (stats_technician | sum(attribute='frequency')) %}
+                    <p class="text-muted">Chưa có lượt thực hiện dịch vụ trong tháng này.</p>
+                    {% endif %}
+                    <div class="mt-auto" style="position: relative; height: 320px;">
+                        <canvas id="technicianChart" role="img" aria-label="Lượt thực hiện dịch vụ theo kỹ thuật viên"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block tail %}
+{{ super() }}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+<script>
+document.addEventListener("DOMContentLoaded", function() {
+    const colors = [
+        "#3b6be3", "#40aaa0", "#f2b33e",
+        "#9966cc", "#e97b7b", "#6099b5", "#8ca65a"
+    ];
+    const commonOptions = {
+        responsive: true,
+        maintainAspectRatio: false
+    };
+
+    new Chart(document.getElementById("revenueChart"), {
+        type: "bar",
+        data: {
+            labels: [{% for s in stats_revenue %}"{{s.category_name}}", {% endfor %}],
+            datasets: [{
+                label: "Doanh thu (VNĐ)",
+                data: [{% for s in stats_revenue %}{{s.revenue}}, {% endfor %}],
+                backgroundColor: colors,
+                borderWidth: 1
+            }]
+        },
+        options: {
+            ...commonOptions,
+            plugins: {
+                legend: { display: false }
+            }
+        }
+    });
+
+    new Chart(document.getElementById("frequencyChart"), {
+        type: "pie",
+        data: {
+            labels: [{% for s in stats_frequency %}"{{s.category_name}}", {% endfor %}],
+            datasets: [{
+                label: "Số lượt sử dụng",
+                data: [{% for s in stats_frequency %}{{ s.frequency }}, {% endfor %}],
+                backgroundColor: colors,
+                borderWidth: 1
+            }]
+        },
+        options: {
+            ...commonOptions,
+            plugins: {
+                legend: { position: "bottom" }
+            },
+
+        }
+    });
+
+
+    new Chart(document.getElementById("appointmentChart"), {
+        type: "doughnut",
+        data: {
+            labels: [{% for s in stats_channel %}
+            "{{'Trực tuyến' if s.appointment_channel.name == 'ONLINE' else 'Trực tiếp'}}",
+            {% endfor %}],
+            datasets: [{
+                label: "Số lịch hẹn",
+                data: [{% for s in stats_channel %}{{s.frequency}}, {% endfor %}],
+                backgroundColor: colors,
+                borderWidth: 1
+            }]
+        },
+        options: commonOptions
+
+    });
+
+    new Chart(document.getElementById("technicianChart"), {
+        type: "bar",
+        data: {
+            labels: [{% for s in stats_technician %}"{{s.technician}} ({{s.username}})", {% endfor %}],
+            datasets: [{
+                label: "Số lượt thực hiện",
+                data: [{% for s in stats_technician %}{{s.frequency}}, {% endfor %}],
+                backgroundColor: colors,
+                borderWidth: 1
+            }]
+        },
+        options: {
+            ...commonOptions,
+            indexAxis: "y",
+            plugins: {
+                legend: { display: false }
+            }
+        }
+    });
+});
+</script>
 {% endblock %}

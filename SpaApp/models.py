@@ -1,6 +1,7 @@
 import enum
 import hashlib
 import json
+from pathlib import Path
 
 from flask_login import UserMixin
 from sqlalchemy import Column, Integer, String, Float, ForeignKey, Enum, Boolean, DateTime, CheckConstraint
@@ -120,6 +121,7 @@ class Bill(db.Model):
     payment_method = Column(Enum(PaymentMethod), nullable=False)
     payment_status = Column(Enum(PaymentStatus), nullable=False)
     created_at = Column(DateTime, default=dt.now)
+    paid_at = Column(DateTime,nullable=True)
 
 class Notification(db.Model):
     __tablename__ = "notification"
@@ -150,26 +152,33 @@ if __name__=='__main__':
     with app.app_context():
         db.drop_all()
         db.create_all()
-        with open("data/categories.json", encoding="utf-8") as f:
-            cates = json.load(f)
-            for c in cates:
-                db.session.add(Category(**c))
-        with open("data/services.json", encoding="utf-8") as f:
-            services = json.load(f)
-            for s in services:
-                db.session.add(Service(**s))
-        with open("data/users.json", encoding="utf-8") as f:
-            users = json.load(f)
-            for u in users:
-                password = hashlib.md5(u["password"].encode("utf-8")).hexdigest()
-                user = User(username=u["username"], password=password, fullname=u["fullname"], email=u.get("email"), role=UserRole[u["role"]])
-                db.session.add(user)
+        data_dir = Path(__file__).resolve().parent / "data"
+        for filename, model in (
+            ("categories.json", Category),
+            ("services.json", Service),
+            ("users.json", User),
+            ("customers.json", Customer),
+            ("appointments.json", Appointment),
+            ("service_records.json", ServiceRecord),
+            ("bills.json", Bill),
+            ("notifications.json", Notification),
+            ("system_configs.json", SystemConfig),
+        ):
+            with (data_dir / filename).open(encoding="utf-8") as f:
+                rows = json.load(f)
+            for row in rows:
+                for column in model.__table__.columns:
+                    value = row.get(column.name)
+                    if value is None:
+                        continue
+                    if isinstance(column.type, DateTime):
+                        row[column.name] = dt.fromisoformat(value)
+                    elif isinstance(column.type, Enum):
+                        row[column.name] = column.type.enum_class[value]
+                if model is User:
+                    row["password"] = hashlib.md5(row["password"].encode("utf-8")).hexdigest()
+                db.session.add(model(**row))
             db.session.flush()
-        with open("data/customers.json", encoding="utf-8") as f:
-            customers = json.load(f)
-
-            for c in customers:
-                db.session.add(Customer(**c))
         db.session.commit()
 
 

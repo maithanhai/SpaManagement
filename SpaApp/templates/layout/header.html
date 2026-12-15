@@ -105,7 +105,7 @@
                 {%if request.args.get('cate_id')%}
                 <input type="hidden" name="cate_id" value="{{ request.args.get('cate_id') }}">
                 {%endif%}
-                <input class="form-control me-2" type="text" name="q" placeholder="Tìm kiếm tên dịch vụ...">
+                <input class="form-control me-2" type="text" name="q" value="{{ request.args.get('q','') }}" placeholder="Tìm kiếm tên dịch vụ...">
                 <button class="btn btn-outline-success" type="submit">Tìm</button>
             </form>
             {% endif %}
@@ -134,7 +134,6 @@
 
             {% else %}
                 <div class="d-flex gap-2">
-                    <a href="/register" class="btn btn-outline-success">Đăng ký</a>
                     <a href="/login" class="btn btn-success">Đăng nhập</a>
                 </div>
             {% endif %}

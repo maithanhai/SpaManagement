@@ -2,9 +2,10 @@ import json
 import hashlib
 
 from flask_sqlalchemy.model import Model
+from sqlalchemy import func, and_
 
 from SpaApp import db, app
-from SpaApp.models import User, UserRole, Category, Service, Customer
+from SpaApp.models import User, UserRole, Category, Service, Customer, Bill, Appointment, ServiceRecord, PaymentStatus
 
 
 def auth_user(username, password):
@@ -54,3 +55,61 @@ def get_customer_by_user_id(user_id):
     return Customer.query.filter_by(user_id=user_id).first()
 def get_user_by_username(username):
     return User.query.filter(User.username==username).first()
+
+def stats_revenue_by_category(month, year):
+    return db.session.query(
+        Category.id.label('category_id'),
+        Category.name.label('category_name'),
+        func.coalesce(func.sum(Bill.total_amount), 0).label('revenue'),
+    ).select_from(Category)\
+        .outerjoin(Service, Service.category_id == Category.id)\
+        .outerjoin(Appointment, Appointment.service_id == Service.id) \
+        .outerjoin(ServiceRecord, ServiceRecord.appointment_id == Appointment.id)\
+        .outerjoin(Bill, and_(
+                Bill.service_record_id == ServiceRecord.id,
+                Bill.payment_status == PaymentStatus.PAID,
+                func.month(Bill.paid_at) == month,
+                func.year(Bill.paid_at) == year))\
+    .group_by(Category.id,Category.name)\
+    .order_by(Category.id).all()
+
+def stats_frequency_by_category(month, year):
+    return db.session.query(
+        Category.id.label('category_id'),
+        Category.name.label('category_name'),
+        func.count(ServiceRecord.id).label('frequency'),
+    ).select_from(Category)\
+        .outerjoin(Service, Service.category_id == Category.id) \
+        .outerjoin(Appointment, Appointment.service_id == Service.id) \
+        .outerjoin(ServiceRecord, and_(
+            ServiceRecord.appointment_id == Appointment.id,
+            func.month(ServiceRecord.created_at) == month,
+            func.year(ServiceRecord.created_at) == year, )) \
+    .group_by(Category.id, Category.name) \
+    .order_by(Category.id).all()
+
+def stats_appointment_by_channel(month, year):
+    return db.session.query(
+        Appointment.booking_channel.label('appointment_channel'),
+        func.count(Appointment.id).label('frequency'),
+    ).select_from(Appointment)\
+    .filter(
+        func.month(Appointment.start_time) == month,
+        func.year(Appointment.start_time) == year,)\
+    .group_by(Appointment.booking_channel).all()
+
+def stats_frequency_by_technician(month, year):
+    return db.session.query(
+        User.id.label('technician_id'),
+        User.fullname.label('technician'),
+        User.username,
+        func.count(ServiceRecord.id).label('frequency'),
+    ).select_from(User) \
+        .outerjoin(Appointment, Appointment.technician_id == User.id)\
+        .outerjoin(ServiceRecord, and_(
+            ServiceRecord.appointment_id == Appointment.id,
+            func.month(ServiceRecord.created_at) == month,
+            func.year(ServiceRecord.created_at) == year, )) \
+    .filter(User.role == UserRole.TECHNICIAN) \
+    .group_by(User.id, User.fullname, User.username) \
+    .order_by(User.id).all()
