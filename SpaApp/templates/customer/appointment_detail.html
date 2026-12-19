@@ -1,0 +1,92 @@
+{% extends 'layout/base.html' %}
+
+{% block title %}Chi tiết lịch hẹn{% endblock %}
+
+{% block content %}
+{% set meta = status_meta.get(appointment.status, {'label': appointment.status.name, 'badge': 'bg-secondary'}) %}
+<div class="container py-4">
+    <div class="d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-2 mb-4">
+        <h3 class="text-success fw-bold mb-0">
+            Chi tiết lịch hẹn #{{ "%04d"|format(appointment.id) }}
+        </h3>
+        <a href="{{ url_for('customer.appointments') }}" class="btn btn-outline-success">
+            Quay lại danh sách lịch hẹn
+        </a>
+    </div>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+            {% for category_name, message in messages %}
+            <div class="alert alert-{{ category_name }} alert-dismissible fade show" role="alert">
+                {{ message }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Đóng"></button>
+            </div>
+            {% endfor %}
+        {% endif %}
+    {% endwith %}
+
+    <div class="card shadow-sm">
+        <div class="card-body p-4">
+            <div class="row g-4">
+                <div class="col-md-6">
+                    <h5 class="text-success fw-bold mb-3">Thông tin lịch hẹn</h5>
+                    <dl class="row mb-0">
+                        <dt class="col-sm-5 text-muted">Mã lịch hẹn</dt>
+                        <dd class="col-sm-7 fw-semibold">#{{ "%04d"|format(appointment.id) }}</dd>
+
+                        <dt class="col-sm-5 text-muted">Ngày hẹn</dt>
+                        <dd class="col-sm-7">{{ appointment.start_time.strftime('%d/%m/%Y') }}</dd>
+
+                        <dt class="col-sm-5 text-muted">Thời gian bắt đầu</dt>
+                        <dd class="col-sm-7">{{ appointment.start_time.strftime('%H:%M') }}</dd>
+
+                        <dt class="col-sm-5 text-muted">Thời gian kết thúc</dt>
+                        <dd class="col-sm-7">{{ appointment.end_time.strftime('%H:%M') }}</dd>
+
+                        <dt class="col-sm-5 text-muted">Kỹ thuật viên</dt>
+                        <dd class="col-sm-7">
+                            {% if technician %}
+                                <span class="fw-semibold">{{ technician.fullname }}</span>
+                            {% else %}
+                                <span class="text-muted">Chưa phân công</span>
+                            {% endif %}
+                        </dd>
+
+                        <dt class="col-sm-5 text-muted">Kênh đặt lịch</dt>
+                        <dd class="col-sm-7">{{ channel_labels.get(appointment.booking_channel, appointment.booking_channel.name) }}</dd>
+
+                        <dt class="col-sm-5 text-muted">Trạng thái</dt>
+                        <dd class="col-sm-7">
+                            <span class="badge {{ meta.badge }}">{{ meta.label }}</span>
+                        </dd>
+                    </dl>
+                </div>
+
+                <div class="col-md-6">
+                    <h5 class="text-success fw-bold mb-3">Thông tin dịch vụ</h5>
+                    <dl class="row mb-0">
+                        <dt class="col-sm-5 text-muted">Danh mục</dt>
+                        <dd class="col-sm-7">{{ category.name }}</dd>
+
+                        <dt class="col-sm-5 text-muted">Dịch vụ</dt>
+                        <dd class="col-sm-7 fw-semibold">{{ service.name }}</dd>
+
+                        <dt class="col-sm-5 text-muted">Thời lượng</dt>
+                        <dd class="col-sm-7">{{ service.duration_minutes }} phút</dd>
+
+                        <dt class="col-sm-5 text-muted">Giá dịch vụ</dt>
+                        <dd class="col-sm-7 fw-bold text-success">
+                            {{ "{:,.0f}".format(service.price|float).replace(",", ".") }} VNĐ
+                        </dd>
+
+                        {% if service.description %}
+                        <dt class="col-sm-5 text-muted">Mô tả</dt>
+                        <dd class="col-sm-7 text-muted">{{ service.description }}</dd>
+                        {% endif %}
+                    </dl>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

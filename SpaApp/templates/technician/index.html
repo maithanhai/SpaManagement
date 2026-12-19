@@ -1,0 +1,96 @@
+{% extends 'layout/base.html' %}
+
+{% block title %}Lịch phân công{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+        <div>
+            <h3 class="text-success fw-bold mb-1">Lịch phân công</h3>
+            <p class="text-muted mb-0">
+                Danh sách lịch hẹn được phân công ngày {{ selected_date.strftime('%d/%m/%Y') }}
+            </p>
+        </div>
+
+        <form method="GET" action="{{ url_for('technician.dashboard') }}" class="d-flex flex-wrap align-items-center gap-2">
+            <label for="date" class="form-label mb-0 fw-semibold">Chọn ngày:</label>
+            <input type="date" class="form-control w-auto" id="date" name="date" value="{{ selected_date_str }}">
+            <button type="submit" class="btn btn-success">Tra cứu</button>
+            <a href="{{ url_for('technician.dashboard') }}" class="btn btn-outline-success">Hôm nay</a>
+        </form>
+    </div>
+
+    {% if date_err %}
+    <div class="alert alert-danger">
+        {{ date_err }}
+    </div>
+    {% endif %}
+
+    {% if appointments %}
+    <div class="card shadow-sm">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Mã lịch hẹn</th>
+                        <th>Khách hàng</th>
+                        <th>Dịch vụ</th>
+                        <th>Thời gian</th>
+                        <th>Trạng thái</th>
+                        <th class="text-end">Thao tác</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in appointments %}
+                    {% set appt = item.appointment %}
+                    {% set meta = status_meta.get(appt.status, {'label': appt.status.name, 'badge': 'bg-secondary'}) %}
+                    <tr>
+                        <td class="fw-semibold">#{{ "%04d"|format(appt.id) }}</td>
+                        <td>{{ item.customer.fullname }}</td>
+                        <td>
+                            <div class="fw-semibold">{{ item.service.name }}</div>
+                            <small class="text-muted">{{ item.service.duration_minutes }} phút</small>
+                        </td>
+                        <td>
+                            {{ appt.start_time.strftime('%H:%M') }} - {{ appt.end_time.strftime('%H:%M') }}
+                        </td>
+                        <td>
+                            <span class="badge {{ meta.badge }}">{{ meta.label }}</span>
+                        </td>
+                        <td class="text-end">
+                            {% if appt.status.name == 'CONFIRMED' %}
+                            <a href="{{ url_for('technician.appointment_detail', appointment_id=appt.id, date=selected_date_str) }}"
+                               class="btn btn-sm btn-success">
+                                Tiếp nhận
+                            </a>
+                            {% elif appt.status.name == 'IN_PROGRESS' %}
+                            <a href="{{ url_for('technician.appointment_detail', appointment_id=appt.id, date=selected_date_str) }}"
+                               class="btn btn-sm btn-success">
+                                Lập phiếu
+                            </a>
+                            {% else %}
+                            <a href="{{ url_for('technician.appointment_detail', appointment_id=appt.id, date=selected_date_str) }}"
+                               class="btn btn-sm btn-outline-success">
+                                Xem chi tiết
+                            </a>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    {% else %}
+    <div class="card shadow-sm">
+        <div class="card-body text-center py-5">
+            <h5 class="text-muted">Không có lịch phân công</h5>
+            <p class="text-muted mb-3">
+                Không có lịch hẹn nào được phân công cho ngày {{ selected_date.strftime('%d/%m/%Y') }}.
+            </p>
+            <a href="{{ url_for('technician.dashboard') }}" class="btn btn-outline-success">Xem lịch hôm nay</a>
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}
