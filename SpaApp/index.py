@@ -34,28 +34,27 @@ def load_user(user_id):
     return user
 
 
+# UC03: Trang chu & tra cuu dich vu
 @app.route("/")
 def index():
     if current_user.is_authenticated:
         if current_user.role == UserRole.MANAGER:
             return redirect('/admin')
-        elif current_user.role == UserRole.RECEPTIONIST:
+        if current_user.role == UserRole.RECEPTIONIST:
             return redirect('/receptionist')
-        elif current_user.role == UserRole.TECHNICIAN:
+        if current_user.role == UserRole.TECHNICIAN:
             return redirect('/technician')
-        elif current_user.role == UserRole.CASHIER:
+        if current_user.role == UserRole.CASHIER:
             return redirect('/cashier')
+
     q = request.args.get('q', '').strip()
     cate_id = request.args.get('cate_id', type=int)
     page = request.args.get('page', 1, type=int)
     if not page or page < 1:
         page = 1
     pagination = dao.load_services(q=q, cate_id=cate_id, page=page)
-    return render_template("customer/index.html",
-                           services=pagination.items,
-                           pagination=pagination,
-                           q=q,
-                           cate_id=cate_id)
+    return render_template("customer/index.html", services=pagination.items,
+                           pagination=pagination, q=q, cate_id=cate_id)
 
 
 @app.route("/services/<int:service_id>")
@@ -66,6 +65,7 @@ def service_detail(service_id):
     return render_template("customer/service_detail.html", service=service)
 
 
+# UC01: Dang nhap / Dang xuat / Tai khoan
 @app.route("/login", methods=['GET', 'POST'])
 def login_my_user():
     if current_user.is_authenticated:
@@ -85,12 +85,18 @@ def login_my_user():
     return render_template('auth/login.html', err_msg=err_msg)
 
 
+@app.route("/logout")
+def logout_my_user():
+    logout_user()
+    return redirect('/login')
+
+
+# UC02: Dang ky khach hang
 @app.route("/register", methods=['GET', 'POST'])
 def register_my_user():
     if current_user.is_authenticated:
         return redirect('/')
-    err_msg = None
-    suc_msg = None
+    err_msg = suc_msg = None
     fullname = phone = email = username = ''
 
     if request.method == 'POST':
@@ -123,28 +129,15 @@ def register_my_user():
             except SQLAlchemyError:
                 err_msg = "Đăng ký thất bại, vui lòng thử lại!"
 
-    return render_template('auth/register.html',
-                           err_msg=err_msg,
-                           suc_msg=suc_msg,
-                           fullname=fullname,
-                           phone=phone,
-                           email=email,
-                           username=username)
-
-
-@app.route("/logout")
-def logout_my_user():
-    logout_user()
-    return redirect('/login')
+    return render_template('auth/register.html', err_msg=err_msg, suc_msg=suc_msg,
+                           fullname=fullname, phone=phone, email=email, username=username)
 
 
 @app.route("/profile", methods=['GET', 'POST'])
 def my_profile():
     if not current_user.is_authenticated:
         return redirect('/login')
-    err_msg = None
-    suc_msg = None
-    phone = None
+    err_msg = suc_msg = phone = None
     if request.method == 'POST':
         fullname = request.form.get('fullname')
         email = request.form.get('email')
@@ -169,17 +162,16 @@ def my_profile():
 def change_my_password():
     if not current_user.is_authenticated:
         return redirect('/login')
-    err_msg = None
-    suc_msg = None
+    err_msg = suc_msg = None
     if request.method == 'POST':
-        old_password = request.form.get('old_password')
-        new_password = request.form.get('new_password')
-        confirm_password = request.form.get('confirm_password')
+        old_pw = request.form.get('old_password')
+        new_pw = request.form.get('new_password')
+        confirm_pw = request.form.get('confirm_password')
         try:
-            if new_password != confirm_password:
+            if new_pw != confirm_pw:
                 err_msg = 'Xác nhận mật khẩu không chính xác!'
             else:
-                dao.change_password(current_user.id, old_password, new_password)
+                dao.change_password(current_user.id, old_pw, new_pw)
                 suc_msg = 'Đổi mật khẩu thành công.'
         except ValueError as ex:
             db.session.rollback()
@@ -190,8 +182,7 @@ def change_my_password():
     return render_template('auth/change_password.html', suc_msg=suc_msg, err_msg=err_msg)
 
 
-# --- Customer: Lịch hẹn, Đặt lịch, Thông báo ---
-
+# UC04: Khach hang theo doi lich hen
 @app.route("/customer/appointments")
 def customer_appointments():
     if not current_user.is_authenticated:
@@ -200,15 +191,10 @@ def customer_appointments():
         abort(403)
     cus = dao.get_customer_by_user_id(current_user.id)
     if not cus:
-        return render_template("customer/appointments.html",
-                               appointments=[],
-                               err_msg="Không tìm thấy hồ sơ khách hàng.",
-                               status_meta=STATUS_META)
+        return render_template("customer/appointments.html", appointments=[],
+                               err_msg="Không tìm thấy hồ sơ khách hàng.", status_meta=STATUS_META)
     ds = dao.get_customer_appointments(cus.id)
-    return render_template("customer/appointments.html",
-                           appointments=ds,
-                           err_msg=None,
-                           status_meta=STATUS_META)
+    return render_template("customer/appointments.html", appointments=ds, err_msg=None, status_meta=STATUS_META)
 
 
 @app.route("/customer/appointments/<int:appointment_id>")
@@ -224,14 +210,12 @@ def customer_appointment_detail(appointment_id):
     if not detail:
         abort(404)
     return render_template("customer/appointment_detail.html",
-                           appointment=detail["appointment"],
-                           service=detail["service"],
-                           category=detail["category"],
-                           technician=detail["technician"],
-                           status_meta=STATUS_META,
-                           channel_labels=CHANNEL_LABELS)
+                           appointment=detail["appointment"], service=detail["service"],
+                           category=detail["category"], technician=detail["technician"],
+                           status_meta=STATUS_META, channel_labels=CHANNEL_LABELS)
 
 
+# UC05a: Dat lich truc tuyen
 @app.route("/customer/appointments/book", methods=['GET', 'POST'])
 def book_appointment():
     if not current_user.is_authenticated:
@@ -247,9 +231,8 @@ def book_appointment():
     min_date = dt.now().date().strftime("%Y-%m-%d")
 
     form_data = {"service_id": request.args.get("service_id", "").strip(), "date": "", "time": ""}
-    selected_service = None
-    check_result = None
-    err_msg = None
+    selected_service = dao.get_service_by_id(form_data["service_id"]) if form_data["service_id"] else None
+    check_result = err_msg = None
 
     if not cus:
         return render_template("customer/book_appointment.html",
@@ -257,9 +240,6 @@ def book_appointment():
                                check_result=None, err_msg="Không tìm thấy hồ sơ khách hàng.",
                                profile_missing=True, open_time=open_time, close_time=close_time,
                                time_slots=time_slots, slot_step_minutes=dao.SLOT_MINUTES, min_date=min_date)
-
-    if request.method == 'GET' and form_data["service_id"]:
-        selected_service = dao.get_service_by_id(form_data["service_id"])
 
     if request.method == 'POST':
         action = request.form.get("action", "check")
@@ -305,6 +285,7 @@ def book_appointment():
                            slot_step_minutes=dao.SLOT_MINUTES, min_date=min_date)
 
 
+# UC08: Thong bao khach hang
 @app.route("/customer/notifications")
 def customer_notifications():
     if not current_user.is_authenticated:
@@ -337,8 +318,7 @@ def read_all_notifications():
     return redirect(url_for("customer_notifications"))
 
 
-# --- Technician: Lịch phân công, Tiếp nhận khách, Phiếu dịch vụ ---
-
+# UC09: Ky thuat vien xem lich phan cong
 @app.route("/technician")
 def technician_dashboard():
     if not current_user.is_authenticated:
@@ -353,12 +333,9 @@ def technician_dashboard():
         selected_date = dt.now().date()
         date_err = "Ngày không hợp lệ, đang hiển thị lịch hôm nay."
     ds = dao.get_technician_appointments(current_user.id, selected_date)
-    return render_template("technician/index.html",
-                           appointments=ds,
-                           selected_date=selected_date,
-                           selected_date_str=selected_date.strftime("%Y-%m-%d"),
-                           date_err=date_err,
-                           status_meta=STATUS_META)
+    return render_template("technician/index.html", appointments=ds,
+                           selected_date=selected_date, selected_date_str=selected_date.strftime("%Y-%m-%d"),
+                           date_err=date_err, status_meta=STATUS_META)
 
 
 @app.route("/technician/appointments/<int:appointment_id>")
@@ -370,19 +347,16 @@ def technician_appointment_detail(appointment_id):
     detail = dao.get_technician_appointment_detail(current_user.id, appointment_id)
     if not detail:
         abort(404)
-    back_date_str = request.args.get("date") or detail["appointment"].start_time.strftime("%Y-%m-%d")
+    back_date = request.args.get("date") or detail["appointment"].start_time.strftime("%Y-%m-%d")
     return render_template("technician/appointment_detail.html",
-                           appointment=detail["appointment"],
-                           customer=detail["customer"],
-                           service=detail["service"],
-                           category=detail["category"],
-                           service_record=detail["service_record"],
-                           back_date_str=back_date_str,
-                           status_meta=STATUS_META,
-                           sr_form_data={"technician_note": "", "customer_feedback": ""},
+                           appointment=detail["appointment"], customer=detail["customer"],
+                           service=detail["service"], category=detail["category"],
+                           service_record=detail["service_record"], back_date_str=back_date,
+                           status_meta=STATUS_META, sr_form_data={"technician_note": "", "customer_feedback": ""},
                            sr_err_msg=None)
 
 
+# UC10: Ghi nhan tiep nhan khach
 @app.route("/technician/appointments/<int:appointment_id>/reception", methods=['POST'])
 def update_reception(appointment_id):
     if not current_user.is_authenticated:
@@ -410,6 +384,7 @@ def update_reception(appointment_id):
     return redirect(url_for("technician_appointment_detail", appointment_id=appointment_id, date=date_str))
 
 
+# UC11: Lap phieu dich vu
 @app.route("/technician/appointments/<int:appointment_id>/service-record", methods=['POST'])
 def submit_service_record(appointment_id):
     if not current_user.is_authenticated:
@@ -429,12 +404,9 @@ def submit_service_record(appointment_id):
 
     if not note:
         return render_template("technician/appointment_detail.html",
-                               appointment=detail["appointment"],
-                               customer=detail["customer"],
-                               service=detail["service"],
-                               category=detail["category"],
-                               service_record=detail["service_record"],
-                               back_date_str=date_str,
+                               appointment=detail["appointment"], customer=detail["customer"],
+                               service=detail["service"], category=detail["category"],
+                               service_record=detail["service_record"], back_date_str=date_str,
                                status_meta=STATUS_META,
                                sr_form_data={"technician_note": note, "customer_feedback": feedback},
                                sr_err_msg="Vui lòng nhập ghi chú thực hiện dịch vụ!"), 400
