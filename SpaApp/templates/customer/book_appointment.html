@@ -11,7 +11,7 @@
                 Chọn dịch vụ và khung giờ mong muốn ({{ open_time }} - {{ close_time }}) để kiểm tra khả năng tiếp nhận
             </p>
         </div>
-        <a href="{{ url_for('customer.appointments') }}" class="btn btn-outline-success">
+        <a href="{{ url_for('customer_appointments') }}" class="btn btn-outline-success">
             Lịch hẹn của tôi
         </a>
     </div>
@@ -58,7 +58,7 @@
                             box-shadow: 0 0 0 0.2rem rgba(25, 135, 84, 0.2);
                         }
                     </style>
-                    <form method="POST" action="{{ url_for('customer.book_appointment') }}">
+                    <form method="POST" action="{{ url_for('book_appointment') }}">
                         <input type="hidden" name="action" value="check">
 
                         <div class="mb-3">
@@ -174,7 +174,7 @@
                     </div>
 
                     <form method="POST"
-                          action="{{ url_for('customer.book_appointment') }}"
+                          action="{{ url_for('book_appointment') }}"
                           onsubmit="this.querySelector('button[type=submit]').disabled = true;">
                         <input type="hidden" name="action" value="confirm">
                         <input type="hidden" name="service_id" value="{{ selected_service.id }}">

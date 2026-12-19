@@ -12,11 +12,11 @@
             </p>
         </div>
 
-        <form method="GET" action="{{ url_for('technician.dashboard') }}" class="d-flex flex-wrap align-items-center gap-2">
+        <form method="GET" action="{{ url_for('technician_dashboard') }}" class="d-flex flex-wrap align-items-center gap-2">
             <label for="date" class="form-label mb-0 fw-semibold">Chọn ngày:</label>
             <input type="date" class="form-control w-auto" id="date" name="date" value="{{ selected_date_str }}">
             <button type="submit" class="btn btn-success">Tra cứu</button>
-            <a href="{{ url_for('technician.dashboard') }}" class="btn btn-outline-success">Hôm nay</a>
+            <a href="{{ url_for('technician_dashboard') }}" class="btn btn-outline-success">Hôm nay</a>
         </form>
     </div>
 
@@ -59,17 +59,17 @@
                         </td>
                         <td class="text-end">
                             {% if appt.status.name == 'CONFIRMED' %}
-                            <a href="{{ url_for('technician.appointment_detail', appointment_id=appt.id, date=selected_date_str) }}"
+                            <a href="{{ url_for('technician_appointment_detail', appointment_id=appt.id, date=selected_date_str) }}"
                                class="btn btn-sm btn-success">
                                 Tiếp nhận
                             </a>
                             {% elif appt.status.name == 'IN_PROGRESS' %}
-                            <a href="{{ url_for('technician.appointment_detail', appointment_id=appt.id, date=selected_date_str) }}"
+                            <a href="{{ url_for('technician_appointment_detail', appointment_id=appt.id, date=selected_date_str) }}"
                                class="btn btn-sm btn-success">
                                 Lập phiếu
                             </a>
                             {% else %}
-                            <a href="{{ url_for('technician.appointment_detail', appointment_id=appt.id, date=selected_date_str) }}"
+                            <a href="{{ url_for('technician_appointment_detail', appointment_id=appt.id, date=selected_date_str) }}"
                                class="btn btn-sm btn-outline-success">
                                 Xem chi tiết
                             </a>
@@ -88,7 +88,7 @@
             <p class="text-muted mb-3">
                 Không có lịch hẹn nào được phân công cho ngày {{ selected_date.strftime('%d/%m/%Y') }}.
             </p>
-            <a href="{{ url_for('technician.dashboard') }}" class="btn btn-outline-success">Xem lịch hôm nay</a>
+            <a href="{{ url_for('technician_dashboard') }}" class="btn btn-outline-success">Xem lịch hôm nay</a>
         </div>
     </div>
     {% endif %}

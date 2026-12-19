@@ -47,7 +47,7 @@
 
                         <div class="d-flex flex-wrap gap-2">
                             {% if current_user.is_authenticated and current_user.role.name == 'CUSTOMER' %}
-                            <a href="{{ url_for('customer.book_appointment', service_id=service.id) }}" class="btn btn-success">
+                            <a href="{{ url_for('book_appointment', service_id=service.id) }}" class="btn btn-success">
                                 Đặt lịch dịch vụ
                             </a>
                             {% elif not current_user.is_authenticated %}

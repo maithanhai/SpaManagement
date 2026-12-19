@@ -9,7 +9,7 @@
         <h3 class="text-success fw-bold mb-0">
             Chi tiết lịch phân công #{{ "%04d"|format(appointment.id) }}
         </h3>
-        <a href="{{ url_for('technician.dashboard', date=back_date_str) }}" class="btn btn-outline-success">
+        <a href="{{ url_for('technician_dashboard', date=back_date_str) }}" class="btn btn-outline-success">
             Quay lại lịch phân công
         </a>
     </div>
@@ -91,7 +91,7 @@
                 </p>
                 <div class="d-flex flex-wrap gap-2">
                     <form method="POST"
-                          action="{{ url_for('technician.update_reception', appointment_id=appointment.id) }}"
+                          action="{{ url_for('update_reception', appointment_id=appointment.id) }}"
                           onsubmit="this.querySelector('button').disabled = true;">
                         <input type="hidden" name="action" value="check_in">
                         <input type="hidden" name="date" value="{{ back_date_str }}">
@@ -101,7 +101,7 @@
                     </form>
 
                     <form method="POST"
-                          action="{{ url_for('technician.update_reception', appointment_id=appointment.id) }}"
+                          action="{{ url_for('update_reception', appointment_id=appointment.id) }}"
                           onsubmit="if (!confirm('Xác nhận ghi nhận khách chưa xuất hiện đúng giờ? Lịch hẹn sẽ chuyển sang trạng thái chờ lễ tân xử lý.')) { return false; } this.querySelector('button').disabled = true;">
                         <input type="hidden" name="action" value="no_show">
                         <input type="hidden" name="date" value="{{ back_date_str }}">
@@ -132,7 +132,7 @@
                     {% endif %}
 
                     <form method="POST"
-                          action="{{ url_for('technician.submit_service_record', appointment_id=appointment.id) }}"
+                          action="{{ url_for('submit_service_record', appointment_id=appointment.id) }}"
                           onsubmit="if (!confirm('Xác nhận lưu phiếu dịch vụ và hoàn thành lịch hẹn này?')) { return false; } this.querySelector('button[type=submit]').disabled = true;">
                         <input type="hidden" name="date" value="{{ back_date_str }}">
 

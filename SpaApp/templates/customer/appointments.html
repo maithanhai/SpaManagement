@@ -10,7 +10,7 @@
             <p class="text-muted mb-0">Theo dõi thông tin và trạng thái các lịch hẹn của bạn</p>
         </div>
         <div class="d-flex flex-wrap gap-2">
-            <a href="{{ url_for('customer.book_appointment') }}" class="btn btn-success">Đặt lịch mới</a>
+            <a href="{{ url_for('book_appointment') }}" class="btn btn-success">Đặt lịch mới</a>
             <a href="{{ url_for('index') }}" class="btn btn-outline-success">Xem danh sách dịch vụ</a>
         </div>
     </div>
@@ -70,7 +70,7 @@
                             <span class="badge {{ meta.badge }}">{{ meta.label }}</span>
                         </td>
                         <td class="text-end">
-                            <a href="{{ url_for('customer.appointment_detail', appointment_id=appt.id) }}"
+                            <a href="{{ url_for('customer_appointment_detail', appointment_id=appt.id) }}"
                                class="btn btn-sm btn-outline-success">
                                 Xem chi tiết
                             </a>
@@ -89,7 +89,7 @@
                 Hãy khám phá các dịch vụ của spa để lựa chọn liệu trình phù hợp.
             </p>
             <div class="d-flex justify-content-center flex-wrap gap-2">
-                <a href="{{ url_for('customer.book_appointment') }}" class="btn btn-success">Đặt lịch ngay</a>
+                <a href="{{ url_for('book_appointment') }}" class="btn btn-success">Đặt lịch ngay</a>
                 <a href="{{ url_for('index') }}" class="btn btn-outline-success">Xem tất cả dịch vụ</a>
             </div>
         </div>

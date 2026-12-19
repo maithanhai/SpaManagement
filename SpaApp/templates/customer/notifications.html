@@ -18,14 +18,14 @@
         <div class="d-flex flex-wrap gap-2">
             {% if unread_count > 0 %}
             <form method="POST"
-                  action="{{ url_for('customer.read_all_notifications') }}"
+                  action="{{ url_for('read_all_notifications') }}"
                   onsubmit="this.querySelector('button[type=submit]').disabled = true;">
                 <button type="submit" class="btn btn-outline-success">
                     Đánh dấu tất cả đã đọc
                 </button>
             </form>
             {% endif %}
-            <a href="{{ url_for('customer.appointments') }}" class="btn btn-outline-success">
+            <a href="{{ url_for('customer_appointments') }}" class="btn btn-outline-success">
                 Lịch hẹn của tôi
             </a>
         </div>
@@ -64,7 +64,7 @@
 
                     <div class="d-flex flex-wrap gap-2">
                         {% if item.appointment_id %}
-                        <a href="{{ url_for('customer.appointment_detail', appointment_id=item.appointment_id) }}"
+                        <a href="{{ url_for('customer_appointment_detail', appointment_id=item.appointment_id) }}"
                            class="btn btn-sm btn-outline-success">
                             Xem lịch hẹn #{{ "%04d"|format(item.appointment_id) }}
                         </a>
@@ -76,7 +76,7 @@
                         {% endif %}
                         {% if not item.is_read %}
                         <form method="POST"
-                              action="{{ url_for('customer.read_notification', notification_id=item.id) }}"
+                              action="{{ url_for('read_notification', notification_id=item.id) }}"
                               onsubmit="this.querySelector('button[type=submit]').disabled = true;">
                             <button type="submit" class="btn btn-sm btn-success">
                                 Đánh dấu đã đọc
@@ -99,7 +99,7 @@
             <p class="text-muted mb-3">
                 Các thông báo xác nhận lịch hẹn, cập nhật trạng thái và thanh toán sẽ hiển thị tại đây.
             </p>
-            <a href="{{ url_for('customer.appointments') }}" class="btn btn-outline-success">Xem lịch hẹn của tôi</a>
+            <a href="{{ url_for('customer_appointments') }}" class="btn btn-outline-success">Xem lịch hẹn của tôi</a>
         </div>
     </div>
     {% endif %}
