@@ -4,7 +4,9 @@ from sqlalchemy.exc import SQLAlchemyError
 
 import dao
 from SpaApp import app, login, db, admin
-from SpaApp.models import User, Customer, UserRole
+from SpaApp.models import User, Customer, UserRole, AppointmentStatus, PaymentMethod, ServiceRecord
+from datetime import datetime
+
 
 @app.route("/")
 def index():
@@ -135,6 +137,178 @@ def change_my_password():
             db.session.rollback()
             err_msg = 'Cập nhật thất bại, vui lòng thử lại sau!'
     return render_template('auth/change_password.html',suc_msg=suc_msg, err_msg=err_msg)
+
+
+# CHECK ROLE
+
+
+def check_receptionist():
+    return (
+        current_user.is_authenticated
+        and current_user.role == UserRole.RECEPTIONIST
+    )
+
+
+def check_cashier():
+    return (
+        current_user.is_authenticated
+        and current_user.role == UserRole.CASHIER
+    )
+
+
+
+# RECEPTIONIST
+
+
+@app.route("/receptionist")
+def receptionist_index():
+    if not check_receptionist():
+        return redirect("/login")
+
+    appointments = dao.get_all_appointments()
+
+    return render_template(
+        "receptionist/index.html",
+        appointments=appointments
+    )
+
+
+@app.route("/receptionist/appointment/<int:appointment_id>",
+           methods=["POST"])
+def receptionist_update_appointment(appointment_id):
+    if not check_receptionist():
+        return redirect("/login")
+
+    status_name = request.form.get("status")
+
+    try:
+        status = AppointmentStatus[status_name]
+
+        if status not in [
+            AppointmentStatus.CONFIRMED,
+            AppointmentStatus.CANCELLED
+        ]:
+            raise ValueError("Trạng thái không hợp lệ!")
+
+        dao.update_appointment_status(
+            appointment_id,
+            status
+        )
+
+    except (ValueError, KeyError) as ex:
+        db.session.rollback()
+
+    return redirect("/receptionist")
+
+
+@app.route("/receptionist/booking", methods=["GET", "POST"])
+def receptionist_booking():
+    if not check_receptionist():
+        return redirect("/login")
+
+    err_msg = None
+    suc_msg = None
+
+    if request.method == "POST":
+        try:
+            fullname = request.form.get("fullname")
+            phone = request.form.get("phone")
+            service_id = int(request.form.get("service_id"))
+
+            start_time = datetime.strptime(
+                request.form.get("start_time"),
+                "%Y-%m-%dT%H:%M"
+            )
+
+            dao.create_walkin_appointment(
+                fullname,
+                phone,
+                service_id,
+                start_time
+            )
+
+            suc_msg = "Tạo lịch hẹn thành công!"
+
+        except ValueError as ex:
+            db.session.rollback()
+            err_msg = str(ex)
+
+        except Exception:
+            db.session.rollback()
+            err_msg = "Không thể tạo lịch hẹn!"
+
+    return render_template(
+        "receptionist/booking.html",
+        services=dao.load_services("", page=1).items,
+        err_msg=err_msg,
+        suc_msg=suc_msg
+    )
+
+
+# =========================
+# CASHIER
+# =========================
+
+@app.route("/cashier")
+def cashier_index():
+    if not check_cashier():
+        return redirect("/login")
+
+    records = dao.get_unbilled_service_records()
+    bills = dao.get_all_bills()
+
+    return render_template(
+        "cashier/index.html",
+        records=records,
+        bills=bills
+    )
+
+
+@app.route("/cashier/create-bill/<int:record_id>",
+           methods=["GET", "POST"])
+def cashier_create_bill(record_id):
+    if not check_cashier():
+        return redirect("/login")
+
+    err_msg = None
+    suc_msg = None
+
+    record = ServiceRecord.query.get(record_id)
+
+    if not record:
+        return redirect("/cashier")
+
+    if request.method == "POST":
+        try:
+            discount = request.form.get("discount_percent", 0)
+            method = request.form.get("payment_method")
+
+            bill = dao.create_bill(
+                record_id,
+                discount,
+                method,
+                current_user.id
+            )
+
+            suc_msg = "Tạo hóa đơn thành công!"
+
+            return redirect("/cashier")
+
+        except ValueError as ex:
+            db.session.rollback()
+            err_msg = str(ex)
+
+        except Exception:
+            db.session.rollback()
+            err_msg = "Không thể tạo hóa đơn!"
+
+    return render_template(
+        "cashier/create_bill.html",
+        record=record,
+        err_msg=err_msg,
+        suc_msg=suc_msg
+    )
+
 
 if __name__=="__main__":
     app.run(debug=True, port=5001)
