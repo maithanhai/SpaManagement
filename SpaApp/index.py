@@ -4,21 +4,8 @@ from flask_login import current_user, login_user, logout_user
 from sqlalchemy.exc import SQLAlchemyError
 
 from SpaApp import app, login, db, admin, dao
-from SpaApp.models import AppointmentStatus, BookingChannel, UserRole
-
-STATUS_META = {
-    AppointmentStatus.PENDING: {"label": "Chờ xác nhận", "badge": "bg-warning text-dark"},
-    AppointmentStatus.CONFIRMED: {"label": "Đã xác nhận", "badge": "bg-primary"},
-    AppointmentStatus.IN_PROGRESS: {"label": "Đang thực hiện", "badge": "bg-info text-dark"},
-    AppointmentStatus.COMPLETED: {"label": "Hoàn thành", "badge": "bg-success"},
-    AppointmentStatus.CANCELLED: {"label": "Đã hủy", "badge": "bg-secondary"},
-    AppointmentStatus.NO_SHOW_PENDING: {"label": "Chờ xử lý vắng mặt", "badge": "bg-danger"},
-}
-
-CHANNEL_LABELS = {
-    BookingChannel.ONLINE: "Đặt lịch trực tuyến",
-    BookingChannel.WALK_IN: "Đặt lịch trực tiếp tại spa",
-}
+from SpaApp.models import AppointmentStatus, UserRole
+from SpaApp.utils import STATUS_META, CHANNEL_LABELS
 
 
 @app.context_processor
@@ -40,21 +27,24 @@ def index():
     if current_user.is_authenticated:
         if current_user.role == UserRole.MANAGER:
             return redirect('/admin')
-        if current_user.role == UserRole.RECEPTIONIST:
+        elif current_user.role == UserRole.RECEPTIONIST:
             return redirect('/receptionist')
-        if current_user.role == UserRole.TECHNICIAN:
+        elif current_user.role == UserRole.TECHNICIAN:
             return redirect('/technician')
-        if current_user.role == UserRole.CASHIER:
+        elif current_user.role == UserRole.CASHIER:
             return redirect('/cashier')
-
     q = request.args.get('q', '').strip()
     cate_id = request.args.get('cate_id', type=int)
     page = request.args.get('page', 1, type=int)
     if not page or page < 1:
         page = 1
     pagination = dao.load_services(q=q, cate_id=cate_id, page=page)
-    return render_template("customer/index.html", services=pagination.items,
-                           pagination=pagination, q=q, cate_id=cate_id)
+    return render_template("customer/index.html",
+                           services=pagination.items,
+                           pagination=pagination,
+                           cates=dao.load_categories(),
+                           q=q,
+                           cate_id=cate_id)
 
 
 @app.route("/services/<int:service_id>")
@@ -65,24 +55,24 @@ def service_detail(service_id):
     return render_template("customer/service_detail.html", service=service)
 
 
-# UC01: Dang nhap / Dang xuat / Tai khoan
-@app.route("/login", methods=['GET', 'POST'])
+# UC01: Dang nhap / Dang xuat
+@app.route("/login", methods = ['get','post'])
 def login_my_user():
     if current_user.is_authenticated:
         return redirect('/')
     err_msg = None
-    if request.method == 'POST':
-        username = request.form.get('username', '').strip()
-        password = request.form.get('password', '')
+    if request.method.__eq__('POST'):
+        username = request.form.get('username')
+        password = request.form.get('password')
         user = dao.auth_user(username, password)
-        if not user:
-            err_msg = 'Tài khoản hoặc mật khẩu không chính xác!'
-        elif not user.is_active:
-            err_msg = 'Tài khoản đã bị khóa!'
-        else:
+        if user and user.is_active:
             login_user(user)
             return redirect('/')
-    return render_template('auth/login.html', err_msg=err_msg)
+        elif user and not user.is_active:
+            err_msg = 'Tài khoản đã bị khóa!'
+        else:
+            err_msg = 'Tài khoản hoặc mật khẩu không chính xác!'
+    return render_template('auth/login.html', err_msg = err_msg)
 
 
 @app.route("/logout")
@@ -133,45 +123,47 @@ def register_my_user():
                            fullname=fullname, phone=phone, email=email, username=username)
 
 
-@app.route("/profile", methods=['GET', 'POST'])
+@app.route("/profile", methods = ['GET','POST'])
 def my_profile():
     if not current_user.is_authenticated:
         return redirect('/login')
-    err_msg = suc_msg = phone = None
-    if request.method == 'POST':
+    err_msg = None
+    suc_msg = None
+    phone = None
+    if request.method.__eq__('POST'):
         fullname = request.form.get('fullname')
         email = request.form.get('email')
         try:
             dao.update_user(current_user.id, fullname, email)
-            if current_user.role == UserRole.CUSTOMER:
+            if current_user.role.name.__eq__('CUSTOMER'):
                 phone = request.form.get('phone')
                 dao.update_customer(current_user.id, fullname, phone)
-            db.session.commit()
+                db.session.commit()
             suc_msg = "Cập nhật thông tin thành công!"
         except SQLAlchemyError:
             db.session.rollback()
             err_msg = "Cập nhật thất bại, vui lòng thử lại sau!"
-    if request.method == 'GET' and current_user.role == UserRole.CUSTOMER:
-        cus = dao.get_customer_by_user_id(current_user.id)
-        if cus:
+    if request.method.__eq__('GET'):
+        if current_user.role.name.__eq__('CUSTOMER'):
+            cus = dao.get_customer_by_user_id(current_user.id)
             phone = cus.phone
-    return render_template('auth/profile.html', phone=phone, err_msg=err_msg, suc_msg=suc_msg)
+    return render_template('auth/profile.html',phone=phone, err_msg=err_msg, suc_msg=suc_msg)
 
-
-@app.route('/password', methods=['GET', 'POST'])
+@app.route('/password',methods=['GET','POST'])
 def change_my_password():
     if not current_user.is_authenticated:
         return redirect('/login')
-    err_msg = suc_msg = None
-    if request.method == 'POST':
-        old_pw = request.form.get('old_password')
-        new_pw = request.form.get('new_password')
-        confirm_pw = request.form.get('confirm_password')
+    err_msg = None
+    suc_msg = None
+    old_password = request.form.get('old_password')
+    new_password = request.form.get('new_password')
+    confirm_password = request.form.get('confirm_password')
+    if request.method.__eq__('POST'):
         try:
-            if new_pw != confirm_pw:
-                err_msg = 'Xác nhận mật khẩu không chính xác!'
+            if new_password.__ne__(confirm_password):
+                err_msg='Xác nhận mật khẩu không chính xác!'
             else:
-                dao.change_password(current_user.id, old_pw, new_pw)
+                dao.change_password(current_user.id,old_password, new_password)
                 suc_msg = 'Đổi mật khẩu thành công.'
         except ValueError as ex:
             db.session.rollback()
@@ -179,7 +171,7 @@ def change_my_password():
         except SQLAlchemyError:
             db.session.rollback()
             err_msg = 'Cập nhật thất bại, vui lòng thử lại sau!'
-    return render_template('auth/change_password.html', suc_msg=suc_msg, err_msg=err_msg)
+    return render_template('auth/change_password.html',suc_msg=suc_msg, err_msg=err_msg)
 
 
 # UC04: Khach hang theo doi lich hen
