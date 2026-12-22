@@ -27,7 +27,7 @@
                             {{ "{:,.0f}".format(service.price|float).replace(",", ".") }} VNĐ
                         </h5>
 
-                        <a href="/booking?service_id={{ service.id }}" class="btn btn-success w-100">Đặt lịch ngay</a>
+                        <a href="/services/{{ service.id }}" class="btn btn-outline-success w-100">Xem chi tiết</a>
                     </div>
                 </div>
             </div>
@@ -52,9 +52,13 @@
         {% if pagination.has_prev %}
         <li class="page-item">
             <a class="page-link"
-               href="/?page={{pagination.prev_num}}&q={{q}}{%if cate_id%}&category_id={{cate_id}}{%endif%}">
+               href="/?page={{ pagination.prev_num }}&amp;q={{ q or '' }}&amp;cate_id={{ cate_id or '' }}">
                 Trước
             </a>
+        </li>
+        {% else %}
+        <li class="page-item disabled">
+            <span class="page-link">Trước</span>
         </li>
         {% endif %}
 
@@ -62,7 +66,7 @@
             {% if p %}
                 <li class="page-item {% if p == pagination.page %}active{% endif %}">
                     <a class="page-link"
-                       href="/?page={{p}}&q={{q}}{%if cate_id%}&cate_id={{cate_id}}{%endif%}">
+                       href="/?page={{ p }}&amp;q={{ q or '' }}&amp;cate_id={{ cate_id or '' }}">
                         {{ p }}
                     </a>
                 </li>
@@ -80,9 +84,13 @@
         {% if pagination.has_next %}
         <li class="page-item">
             <a class="page-link"
-               href="/?page={{pagination.next_num}}&q={{q}}{%if cate_id%}&cate_id={{cate_id}}{%endif%}">
+               href="/?page={{ pagination.next_num }}&amp;q={{ q or '' }}&amp;cate_id={{ cate_id or '' }}">
                 Sau
             </a>
+        </li>
+        {% else %}
+        <li class="page-item disabled">
+            <span class="page-link">Sau</span>
         </li>
         {% endif %}
     </ul>

@@ -30,16 +30,6 @@
     "created_at": "2026-12-04T10:07:00"
   },
   {
-    "id": 4,
-    "user_id": 2,
-    "appointment_id": 4,
-    "bill_id": 4,
-    "title": "Thanh toán thành công",
-    "content": "Hóa đơn dịch vụ đã được thanh toán.",
-    "is_read": false,
-    "created_at": "2026-12-05T10:07:00"
-  },
-  {
     "id": 5,
     "user_id": 5,
     "appointment_id": 5,
@@ -68,15 +58,5 @@
     "content": "Vui lòng thanh toán hóa đơn dịch vụ.",
     "is_read": false,
     "created_at": "2026-12-08T10:07:00"
-  },
-  {
-    "id": 8,
-    "user_id": 2,
-    "appointment_id": 8,
-    "bill_id": 8,
-    "title": "Hóa đơn chờ thanh toán",
-    "content": "Vui lòng thanh toán hóa đơn dịch vụ.",
-    "is_read": false,
-    "created_at": "2026-12-09T10:07:00"
   }
 ]

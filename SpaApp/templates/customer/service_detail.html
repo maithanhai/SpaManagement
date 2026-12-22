@@ -1,0 +1,66 @@
+{% extends 'layout/base.html' %}
+
+{% block title %}{{ service.name }} - Chi tiết dịch vụ{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+    <nav aria-label="breadcrumb" class="mb-4">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a href="/" class="text-success text-decoration-none">Dịch vụ</a></li>
+            {% if service.category %}
+            <li class="breadcrumb-item">
+                <a href="/?cate_id={{ service.category.id }}" class="text-success text-decoration-none">{{ service.category.name }}</a>
+            </li>
+            {% endif %}
+            <li class="breadcrumb-item active" aria-current="page">{{ service.name }}</li>
+        </ol>
+    </nav>
+
+    <div class="card shadow-sm">
+        <div class="row g-0">
+            {% if service.image %}
+            <div class="col-md-5">
+                <img src="{{ service.image }}" alt="{{ service.name }}" class="img-fluid rounded-start w-100 h-100" style="object-fit: cover;">
+            </div>
+            {% endif %}
+            <div class="{% if service.image %}col-md-7{% else %}col-12{% endif %}">
+                <div class="card-body p-4 d-flex flex-column h-100">
+                    {% if service.category %}
+                    <span class="badge bg-success align-self-start mb-2">{{ service.category.name }}</span>
+                    {% endif %}
+                    <h2 class="card-title fw-bold mb-3">{{ service.name }}</h2>
+                    <p class="card-text text-muted mb-4">
+                        {{ service.description or 'Chưa có mô tả chi tiết cho dịch vụ này.' }}
+                    </p>
+
+                    <div class="border-top pt-3 mt-auto">
+                        <div class="row mb-3">
+                            <div class="col-sm-6 mb-2 mb-sm-0">
+                                <span class="text-muted d-block">Thời lượng thực hiện</span>
+                                <strong class="fs-5">{{ service.duration_minutes }} phút</strong>
+                            </div>
+                            <div class="col-sm-6">
+                                <span class="text-muted d-block">Giá dịch vụ</span>
+                                <strong class="fs-4 text-success">{{ "{:,.0f}".format(service.price|float).replace(",", ".") }} VNĐ</strong>
+                            </div>
+                        </div>
+
+                        <div class="d-flex flex-wrap gap-2">
+                            {% if current_user.is_authenticated and current_user.role.name == 'CUSTOMER' %}
+                            <a href="/customer/appointments/book?service_id={{ service.id }}" class="btn btn-success">
+                                Đặt lịch dịch vụ
+                            </a>
+                            {% elif not current_user.is_authenticated %}
+                            <a href="/login" class="btn btn-success">
+                                Đăng nhập để đặt lịch
+                            </a>
+                            {% endif %}
+                            <a href="/" class="btn btn-outline-success">Quay lại danh sách dịch vụ</a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
