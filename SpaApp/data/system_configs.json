@@ -1,0 +1,10 @@
+[
+  {
+    "id": 1,
+    "vat_percent": 10,
+    "max_discount_percent": 20,
+    "max_appointment_per_tech_per_day": 8,
+    "updated_by": 1,
+    "updated_at": "2026-12-01T08:00:00"
+  }
+]
