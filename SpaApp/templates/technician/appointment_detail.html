@@ -6,24 +6,21 @@
 <div class="container py-4">
     <div class="d-flex justify-content-between align-items-center mb-4">
         <h3 class="text-success fw-bold mb-0">
-            Chi tiết lịch phân công #{{ "%04d"|format(appointment.id) }}
+            {% if appointment %}Chi tiết lịch phân công #{{ "%04d"|format(appointment.id) }}{% else %}Chi tiết lịch phân công{% endif %}
         </h3>
         <a href="/technician?date={{ back_date_str }}" class="btn btn-outline-success">
             Quay lại lịch phân công
         </a>
     </div>
 
-    {% with messages = get_flashed_messages(with_categories=true) %}
-        {% if messages %}
-            {% for category_name, message in messages %}
-            <div class="alert alert-{{ category_name }} alert-dismissible fade show" role="alert">
-                {{ message }}
-                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Đóng"></button>
-            </div>
-            {% endfor %}
-        {% endif %}
-    {% endwith %}
+    {% if err_msg %}
+    <div class="alert alert-danger">{{ err_msg }}</div>
+    {% endif %}
+    {% if suc_msg %}
+    <div class="alert alert-success">{{ suc_msg }}</div>
+    {% endif %}
 
+    {% if appointment %}
     <div class="card shadow-sm">
         <div class="card-body p-4">
             <div class="row g-4">
@@ -92,9 +89,6 @@
             <hr class="my-4">
 
             <div>
-                {% if err_msg %}
-                <div class="alert alert-danger">{{ err_msg }}</div>
-                {% endif %}
                 <h5 class="text-success fw-bold mb-3">Ghi nhận tình trạng tiếp nhận khách</h5>
 
                 {% if appointment.status.name == 'CONFIRMED' %}
@@ -205,7 +199,7 @@
                     </dl>
                     {% if appointment.status.name == 'COMPLETED' %}
                     <div class="alert alert-success mb-0">
-                        Lịch hẹn đã hoàn thành — hồ sơ sẵn sàng chuyển sang thu ngân lập hóa đơn.
+                        Lịch hẹn đã hoàn thành và đã tạo hóa đơn chờ thanh toán.
                     </div>
                     {% endif %}
                 </div>
@@ -213,5 +207,6 @@
             </div>
         </div>
     </div>
+    {% endif %}
 </div>
 {% endblock %}

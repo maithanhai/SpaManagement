@@ -16,19 +16,11 @@
         </a>
     </div>
 
-    {% with messages = get_flashed_messages(with_categories=true) %}
-        {% if messages %}
-            {% for category_name, message in messages %}
-            <div class="alert alert-{{ category_name }} alert-dismissible fade show" role="alert">
-                {{ message }}
-                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Đóng"></button>
-            </div>
-            {% endfor %}
-        {% endif %}
-    {% endwith %}
-
     {% if err_msg %}
     <div class="alert alert-danger">{{ err_msg }}</div>
+    {% endif %}
+    {% if suc_msg %}
+    <div class="alert alert-success">{{ suc_msg }}</div>
     {% endif %}
 
     {% if not profile_missing %}

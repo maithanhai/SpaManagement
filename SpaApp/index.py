@@ -1,4 +1,4 @@
-from flask import render_template, request, redirect, abort, flash
+from flask import render_template, request, redirect
 from flask_login import current_user, login_user, logout_user
 from sqlalchemy.exc import SQLAlchemyError
 from datetime import datetime as dt
@@ -154,7 +154,7 @@ def customer_appointments():
     if not current_user.is_authenticated:
         return redirect('/login')
     if current_user.role != UserRole.CUSTOMER:
-        abort(403)
+        return redirect('/')
     cus = dao.get_customer_by_user_id(current_user.id)
     if not cus:
         return render_template("customer/appointments.html", appointments=[],
@@ -168,13 +168,15 @@ def customer_appointment_detail(appointment_id):
     if not current_user.is_authenticated:
         return redirect('/login')
     if current_user.role != UserRole.CUSTOMER:
-        abort(403)
+        return redirect('/')
     cus = dao.get_customer_by_user_id(current_user.id)
     if not cus:
-        abort(404)
+        return render_template("customer/appointment_detail.html", appointment=None,
+                               err_msg="Không tìm thấy hồ sơ khách hàng.")
     detail = dao.get_customer_appointment_detail(cus.id, appointment_id)
     if not detail:
-        abort(404)
+        return render_template("customer/appointment_detail.html", appointment=None,
+                               err_msg="Không tìm thấy lịch hẹn.")
     return render_template("customer/appointment_detail.html",
                            appointment=detail["appointment"], service=detail["service"],
                            category=detail["category"], technician=detail["technician"])
@@ -186,7 +188,7 @@ def book_appointment():
     if not current_user.is_authenticated:
         return redirect('/login')
     if current_user.role != UserRole.CUSTOMER:
-        abort(403)
+        return redirect('/')
     cus = dao.get_customer_by_user_id(current_user.id)
     services = dao.get_all_services()
     time_slots = dao.get_time_slots()
@@ -233,8 +235,11 @@ def book_appointment():
                 err_msg = "Đặt lịch thất bại, vui lòng thử lại!"
             else:
                 if action == "confirm":
-                    flash("Đặt lịch thành công! Lịch hẹn đang chờ lễ tân xác nhận.", "success")
-                    return redirect(f'/customer/appointments/{appt.id}')
+                    detail = dao.get_customer_appointment_detail(cus.id, appt.id)
+                    return render_template("customer/appointment_detail.html",
+                                           appointment=detail["appointment"], service=detail["service"],
+                                           category=detail["category"], technician=detail["technician"],
+                                           suc_msg="Đặt lịch thành công! Lịch hẹn đang chờ lễ tân xác nhận.")
         else:
             err_msg = "Thao tác đặt lịch không hợp lệ."
     return render_template("customer/book_appointment.html",
@@ -250,7 +255,7 @@ def customer_notifications():
     if not current_user.is_authenticated:
         return redirect('/login')
     if current_user.role != UserRole.CUSTOMER:
-        abort(403)
+        return redirect('/')
     ds = dao.get_notifications(current_user.id)
     chua_doc = sum(1 for n in ds if not n.is_read)
     return render_template("customer/notifications.html", notifications=ds, unread_count=chua_doc)
@@ -261,7 +266,7 @@ def read_notification(notification_id):
     if not current_user.is_authenticated:
         return redirect('/login')
     if current_user.role != UserRole.CUSTOMER:
-        abort(403)
+        return redirect('/')
     err_msg = None
     suc_msg = None
     try:
@@ -272,8 +277,10 @@ def read_notification(notification_id):
     except SQLAlchemyError:
         db.session.rollback()
         err_msg = "Không thể cập nhật thông báo, vui lòng thử lại!"
-    flash(err_msg or suc_msg, "danger" if err_msg else "success")
-    return redirect('/customer/notifications')
+    ds = dao.get_notifications(current_user.id)
+    chua_doc = sum(1 for n in ds if not n.is_read)
+    return render_template("customer/notifications.html", notifications=ds, unread_count=chua_doc,
+                           err_msg=err_msg, suc_msg=suc_msg)
 
 
 @app.route("/customer/notifications/read-all", methods=['POST'])
@@ -281,7 +288,7 @@ def read_all_notifications():
     if not current_user.is_authenticated:
         return redirect('/login')
     if current_user.role != UserRole.CUSTOMER:
-        abort(403)
+        return redirect('/')
     err_msg = None
     suc_msg = None
     try:
@@ -290,8 +297,10 @@ def read_all_notifications():
     except SQLAlchemyError:
         db.session.rollback()
         err_msg = "Không thể cập nhật thông báo, vui lòng thử lại!"
-    flash(err_msg or suc_msg, "danger" if err_msg else "success")
-    return redirect('/customer/notifications')
+    ds = dao.get_notifications(current_user.id)
+    chua_doc = sum(1 for n in ds if not n.is_read)
+    return render_template("customer/notifications.html", notifications=ds, unread_count=chua_doc,
+                           err_msg=err_msg, suc_msg=suc_msg)
 
 
 # UC09: Ky thuat vien xem lich phan cong
@@ -300,7 +309,7 @@ def technician_dashboard():
     if not current_user.is_authenticated:
         return redirect('/login')
     if current_user.role != UserRole.TECHNICIAN:
-        abort(403)
+        return redirect('/')
     raw_date = request.args.get("date", "").strip()
     date_err = None
     try:
@@ -319,10 +328,12 @@ def technician_appointment_detail(appointment_id):
     if not current_user.is_authenticated:
         return redirect('/login')
     if current_user.role != UserRole.TECHNICIAN:
-        abort(403)
+        return redirect('/')
     detail = dao.get_technician_appointment_detail(current_user.id, appointment_id)
     if not detail:
-        abort(404)
+        return render_template("technician/appointment_detail.html", appointment=None,
+                               back_date_str=request.args.get("date") or dt.now().strftime("%Y-%m-%d"),
+                               err_msg="Không tìm thấy lịch hẹn được phân công.")
     back_date = request.args.get("date") or detail["appointment"].start_time.strftime("%Y-%m-%d")
     return render_template("technician/appointment_detail.html",
                            appointment=detail["appointment"], customer=detail["customer"],
@@ -338,33 +349,42 @@ def update_reception(appointment_id):
     if not current_user.is_authenticated:
         return redirect('/login')
     if current_user.role != UserRole.TECHNICIAN:
-        abort(403)
+        return redirect('/')
     detail = dao.get_technician_appointment_detail(current_user.id, appointment_id)
     if not detail:
-        abort(404)
+        return render_template("technician/appointment_detail.html", appointment=None,
+                               back_date_str=request.form.get("date") or dt.now().strftime("%Y-%m-%d"),
+                               err_msg="Không tìm thấy lịch hẹn được phân công.")
     date_str = request.form.get("date") or detail["appointment"].start_time.strftime("%Y-%m-%d")
     action = request.form.get("action", "")
 
+    err_msg = None
+    suc_msg = None
     if action == "check_in":
         new_status = AppointmentStatus.IN_PROGRESS
     elif action == "no_show":
         new_status = AppointmentStatus.NO_SHOW_PENDING
     else:
-        flash("Thao tác không hợp lệ.", "danger")
-        return redirect(f'/technician/appointments/{appointment_id}?date={date_str}')
+        new_status = None
+        err_msg = "Thao tác không hợp lệ."
 
-    err_msg = None
-    suc_msg = None
-    try:
-        dao.update_reception_status(current_user.id, appointment_id, new_status)
-        suc_msg = "Cập nhật trạng thái thành công."
-    except ValueError as ex:
-        err_msg = str(ex)
-    except SQLAlchemyError:
-        db.session.rollback()
-        err_msg = "Không thể cập nhật lịch hẹn, vui lòng thử lại!"
-    flash(err_msg or suc_msg, "danger" if err_msg else "success")
-    return redirect(f'/technician/appointments/{appointment_id}?date={date_str}')
+    if new_status:
+        try:
+            dao.update_reception_status(current_user.id, appointment_id, new_status)
+            suc_msg = "Cập nhật trạng thái thành công."
+        except ValueError as ex:
+            err_msg = str(ex)
+        except SQLAlchemyError:
+            db.session.rollback()
+            err_msg = "Không thể cập nhật lịch hẹn, vui lòng thử lại!"
+
+    detail = dao.get_technician_appointment_detail(current_user.id, appointment_id)
+    return render_template("technician/appointment_detail.html",
+                           appointment=detail["appointment"], customer=detail["customer"],
+                           service=detail["service"], category=detail["category"],
+                           service_record=detail["service_record"], back_date_str=date_str,
+                           sr_form_data={"technician_note": "", "customer_feedback": ""},
+                           err_msg=err_msg, suc_msg=suc_msg)
 
 
 # UC11: Lap phieu dich vu
@@ -373,32 +393,34 @@ def submit_service_record(appointment_id):
     if not current_user.is_authenticated:
         return redirect('/login')
     if current_user.role != UserRole.TECHNICIAN:
-        abort(403)
+        return redirect('/')
     detail = dao.get_technician_appointment_detail(current_user.id, appointment_id)
     if not detail:
-        abort(404)
+        return render_template("technician/appointment_detail.html", appointment=None,
+                               back_date_str=request.form.get("date") or dt.now().strftime("%Y-%m-%d"),
+                               err_msg="Không tìm thấy lịch hẹn được phân công.")
     date_str = request.form.get("date") or detail["appointment"].start_time.strftime("%Y-%m-%d")
     note = request.form.get("technician_note", "").strip()
     feedback = request.form.get("customer_feedback", "").strip()
 
     err_msg = None
+    suc_msg = None
     try:
         dao.create_service_record(current_user.id, appointment_id, note, feedback)
+        suc_msg = "Đã lưu phiếu dịch vụ, hoàn thành lịch hẹn và tạo hóa đơn chờ thanh toán."
+        detail = dao.get_technician_appointment_detail(current_user.id, appointment_id)
     except ValueError as ex:
         err_msg = str(ex)
     except SQLAlchemyError:
         db.session.rollback()
         err_msg = "Không thể lưu phiếu dịch vụ, vui lòng thử lại!"
-    else:
-        flash("Đã lưu phiếu dịch vụ và hoàn thành lịch hẹn.", "success")
-        return redirect(f'/technician/appointments/{appointment_id}?date={date_str}')
 
     return render_template("technician/appointment_detail.html",
                            appointment=detail["appointment"], customer=detail["customer"],
                            service=detail["service"], category=detail["category"],
                            service_record=detail["service_record"], back_date_str=date_str,
                            sr_form_data={"technician_note": note, "customer_feedback": feedback},
-                           err_msg=err_msg)
+                           err_msg=err_msg, suc_msg=suc_msg)
 
 if __name__=="__main__":
     app.run(debug=True, port=5001)
