@@ -1,0 +1,206 @@
+{% extends 'layout/base.html' %}
+
+{% block title %}Đặt lịch dịch vụ{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+        <div>
+            <h3 class="text-success fw-bold mb-1">Đặt lịch dịch vụ trực tuyến</h3>
+            <p class="text-muted mb-0">
+                Chọn dịch vụ và khung giờ mong muốn ({{ open_time }} - {{ close_time }}) để kiểm tra khả năng tiếp nhận
+            </p>
+        </div>
+        <a href="/customer/appointments" class="btn btn-outline-success">
+            Lịch hẹn của tôi
+        </a>
+    </div>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+            {% for category_name, message in messages %}
+            <div class="alert alert-{{ category_name }} alert-dismissible fade show" role="alert">
+                {{ message }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Đóng"></button>
+            </div>
+            {% endfor %}
+        {% endif %}
+    {% endwith %}
+
+    {% if err_msg %}
+    <div class="alert alert-danger">{{ err_msg }}</div>
+    {% endif %}
+
+    {% if not profile_missing %}
+    <div class="row g-4">
+        <div class="col-lg-7">
+            <div class="card shadow-sm">
+                <div class="card-body p-4">
+                    <h5 class="text-success fw-bold mb-3">1. Chọn dịch vụ &amp; thời gian</h5>
+                    <style>
+                        .slot-btn {
+                            border-color: #dee2e6;
+                            color: #6c757d;
+                            background-color: #fff;
+                            transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+                        }
+                        .slot-btn:hover {
+                            border-color: #198754;
+                            color: #198754;
+                            background-color: #f4fbf7;
+                        }
+                        .btn-check:checked + .slot-btn {
+                            border-color: #198754;
+                            background-color: #198754;
+                            color: #fff;
+                        }
+                        .btn-check:focus + .slot-btn {
+                            box-shadow: 0 0 0 0.2rem rgba(25, 135, 84, 0.2);
+                        }
+                    </style>
+                    <form method="POST" action="/customer/appointments/book">
+                        <input type="hidden" name="action" value="check">
+
+                        <div class="mb-3">
+                            <label for="service_id" class="form-label fw-semibold">
+                                Dịch vụ <span class="text-danger">*</span>
+                            </label>
+                            <select class="form-select" id="service_id" name="service_id" required>
+                                <option value="">-- Chọn dịch vụ --</option>
+                                {% for s in services %}
+                                <option value="{{ s.id }}"
+                                        {% if form_data.service_id == (s.id|string) %}selected{% endif %}>
+                                    {{ s.name }} ({{ s.duration_minutes }} phút - {{ "{:,.0f}".format(s.price|float).replace(",", ".") }} VNĐ)
+                                </option>
+                                {% endfor %}
+                            </select>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="date" class="form-label fw-semibold">
+                                Ngày hẹn <span class="text-danger">*</span>
+                            </label>
+                            <input type="date"
+                                   class="form-control"
+                                   id="date"
+                                   name="date"
+                                   min="{{ min_date }}"
+                                   value="{{ form_data.date }}"
+                                   required>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold d-block mb-2">
+                                Chọn khung giờ dịch vụ <span class="text-danger">*</span>
+                            </label>
+                            <div class="row row-cols-2 row-cols-sm-3 row-cols-md-4 g-2">
+                                {% for slot in time_slots %}
+                                <div class="col">
+                                    <input type="radio"
+                                           class="btn-check"
+                                           name="time"
+                                           id="slot_{{ loop.index }}"
+                                           value="{{ slot }}"
+                                           autocomplete="off"
+                                           {% if form_data.time == slot %}checked{% endif %}
+                                           required>
+                                    <label class="btn slot-btn w-100 py-2 fw-semibold rounded-3"
+                                           for="slot_{{ loop.index }}">
+                                        {{ slot }}
+                                    </label>
+                                </div>
+                                {% endfor %}
+                            </div>
+                        </div>
+
+                        <p class="text-muted text-center small mb-3">
+                            Các khung giờ bắt đầu cách nhau <strong>{{ slot_step_minutes }} phút</strong>
+                            ({{ open_time }} - {{ close_time }}). Thời gian kết thúc được tự động tính theo thời lượng dịch vụ.
+                        </p>
+
+                        <button type="submit" class="btn btn-success w-100 py-2 fw-semibold">
+                            Kiểm tra khung giờ
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-5">
+            {% if check_result and selected_service %}
+            <div class="card shadow-sm border-success">
+                <div class="card-body p-4">
+                    <h5 class="text-success fw-bold mb-3">2. Kết quả kiểm tra khả dụng</h5>
+                    <div class="alert alert-success">
+                        Khung giờ bạn chọn hiện còn <strong>{{ check_result.available_tech_count }}/{{ check_result.total_active_techs }}</strong>
+                        kỹ thuật viên có thể tiếp nhận sơ bộ.
+                    </div>
+
+                    <dl class="row mb-3">
+                        <dt class="col-sm-5 text-muted">Dịch vụ</dt>
+                        <dd class="col-sm-7 fw-semibold">{{ selected_service.name }}</dd>
+
+                        <dt class="col-sm-5 text-muted">Thời lượng</dt>
+                        <dd class="col-sm-7">{{ selected_service.duration_minutes }} phút</dd>
+
+                        <dt class="col-sm-5 text-muted">Giá dịch vụ</dt>
+                        <dd class="col-sm-7 fw-bold text-success">
+                            {{ "{:,.0f}".format(selected_service.price|float).replace(",", ".") }} VNĐ
+                        </dd>
+
+                        <dt class="col-sm-5 text-muted">Ngày hẹn</dt>
+                        <dd class="col-sm-7">{{ check_result.start_time.strftime('%d/%m/%Y') }}</dd>
+
+                        <dt class="col-sm-5 text-muted">Giờ dự kiến</dt>
+                        <dd class="col-sm-7 fw-semibold">
+                            {{ check_result.start_time.strftime('%H:%M') }} - {{ check_result.end_time.strftime('%H:%M') }}
+                        </dd>
+
+                        <dt class="col-sm-5 text-muted">Trạng thái sau khi gửi</dt>
+                        <dd class="col-sm-7">
+                            <span class="badge bg-warning text-dark">Chờ xác nhận</span>
+                        </dd>
+                    </dl>
+
+                    {% if check_result.pending_overlap_count > 0 %}
+                    <div class="alert alert-warning small">
+                        Hiện có {{ check_result.pending_overlap_count }} yêu cầu đặt lịch khác đang chờ xác nhận trong khung giờ này.
+                    </div>
+                    {% endif %}
+
+                    <div class="alert alert-info small">
+                        Kiểm tra khả dụng là sơ bộ và <strong>chưa giữ chỗ chắc chắn</strong>.
+                        Lễ tân sẽ kiểm tra lại và phân công kỹ thuật viên khi xác nhận lịch hẹn.
+                    </div>
+
+                    <form method="POST"
+                          action="/customer/appointments/book"
+                          onsubmit="this.querySelector('button[type=submit]').disabled = true;">
+                        <input type="hidden" name="action" value="confirm">
+                        <input type="hidden" name="service_id" value="{{ selected_service.id }}">
+                        <input type="hidden" name="date" value="{{ check_result.start_time.strftime('%Y-%m-%d') }}">
+                        <input type="hidden" name="time" value="{{ check_result.start_time.strftime('%H:%M') }}">
+                        <button type="submit" class="btn btn-success w-100">
+                            Xác nhận gửi yêu cầu đặt lịch
+                        </button>
+                    </form>
+                </div>
+            </div>
+            {% else %}
+            <div class="card shadow-sm bg-light">
+                <div class="card-body p-4">
+                    <h5 class="text-success fw-bold mb-3">Lưu ý đặt lịch trực tuyến</h5>
+                    <ul class="text-muted mb-0 ps-3">
+                        <li class="mb-2">Chọn dịch vụ, ngày và giờ bắt đầu rồi nhấn <strong>Kiểm tra khung giờ</strong>.</li>
+                        <li class="mb-2">Hệ thống tự động tính giờ kết thúc và kiểm tra sơ bộ số lượng kỹ thuật viên còn trống.</li>
+                        <li class="mb-2">Sau khi xác nhận, lịch hẹn sẽ ở trạng thái <strong>Chờ xác nhận</strong> (kênh <em>Trực tuyến</em>, chưa phân công kỹ thuật viên).</li>
+                        <li>Lễ tân sẽ kiểm tra lại lịch trống trước khi xác nhận và phân công kỹ thuật viên.</li>
+                    </ul>
+                </div>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

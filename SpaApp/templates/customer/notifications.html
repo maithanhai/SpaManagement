@@ -1,0 +1,107 @@
+{% extends 'layout/base.html' %}
+
+{% block title %}Thông báo{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+        <div>
+            <h3 class="text-success fw-bold mb-1">
+                Thông báo của tôi
+                {% if unread_count > 0 %}
+                <span class="badge bg-success fs-6 align-middle ms-2">{{ unread_count }} chưa đọc</span>
+                {% endif %}
+            </h3>
+            <p class="text-muted mb-0">Cập nhật trạng thái lịch hẹn và hóa đơn dành cho tài khoản của bạn</p>
+        </div>
+
+        <div class="d-flex flex-wrap gap-2">
+            {% if unread_count > 0 %}
+            <form method="POST"
+                  action="/customer/notifications/read-all"
+                  onsubmit="this.querySelector('button[type=submit]').disabled = true;">
+                <button type="submit" class="btn btn-outline-success">
+                    Đánh dấu tất cả đã đọc
+                </button>
+            </form>
+            {% endif %}
+            <a href="/customer/appointments" class="btn btn-outline-success">
+                Lịch hẹn của tôi
+            </a>
+        </div>
+    </div>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+            {% for category_name, message in messages %}
+            <div class="alert alert-{{ category_name }} alert-dismissible fade show" role="alert">
+                {{ message }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Đóng"></button>
+            </div>
+            {% endfor %}
+        {% endif %}
+    {% endwith %}
+
+    {% if notifications %}
+    <div class="d-flex flex-column gap-3">
+        {% for item in notifications %}
+        <div class="card shadow-sm {% if not item.is_read %}border-success{% endif %}">
+            <div class="card-body p-4">
+                <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-start gap-2 mb-2">
+                    <div>
+                        <h5 class="card-title mb-1 {% if not item.is_read %}fw-bold text-success{% else %}fw-semibold text-dark{% endif %}">
+                            {{ item.title }}
+                            {% if not item.is_read %}
+                            <span class="badge bg-success ms-1">Mới</span>
+                            {% else %}
+                            <span class="badge bg-secondary ms-1">Đã đọc</span>
+                            {% endif %}
+                        </h5>
+                        <small class="text-muted">
+                            {{ item.created_at.strftime('%d/%m/%Y %H:%M') if item.created_at else '-' }}
+                        </small>
+                    </div>
+
+                    <div class="d-flex flex-wrap gap-2">
+                        {% if item.appointment_id %}
+                        <a href="/customer/appointments/{{ item.appointment_id }}"
+                           class="btn btn-sm btn-outline-success">
+                            Xem lịch hẹn #{{ "%04d"|format(item.appointment_id) }}
+                        </a>
+                        {% endif %}
+                        {% if item.bill_id %}
+                        <span class="badge bg-light text-dark border align-self-center py-2">
+                            Hóa đơn #{{ "%04d"|format(item.bill_id) }}
+                        </span>
+                        {% endif %}
+                        {% if not item.is_read %}
+                        <form method="POST"
+                              action="/customer/notifications/{{ item.id }}/read"
+                              onsubmit="this.querySelector('button[type=submit]').disabled = true;">
+                            <button type="submit" class="btn btn-sm btn-success">
+                                Đánh dấu đã đọc
+                            </button>
+                        </form>
+                        {% endif %}
+                    </div>
+                </div>
+                <p class="card-text mb-0 {% if item.is_read %}text-muted{% endif %}">
+                    {{ item.content }}
+                </p>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    {% else %}
+    <div class="card shadow-sm">
+        <div class="card-body text-center py-5">
+            <h5 class="text-muted">Bạn chưa có thông báo nào</h5>
+            <p class="text-muted mb-3">
+                Các thông báo xác nhận lịch hẹn, cập nhật trạng thái và thanh toán sẽ hiển thị tại đây.
+            </p>
+            <a href="/customer/appointments" class="btn btn-outline-success">Xem lịch hẹn của tôi</a>
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

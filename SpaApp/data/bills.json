@@ -92,14 +92,14 @@
   {
     "id": 7,
     "service_record_id": 7,
-    "cashier_id": 4,
+    "cashier_id": null,
     "service_price": 350000,
     "discount_percent": 0,
     "discount_amount": 0,
     "vat_percent": 10,
     "vat_amount": 35000,
     "total_amount": 385000,
-    "payment_method": "CASH",
+    "payment_method": null,
     "payment_status": "UNPAID",
     "created_at": "2026-12-08T10:02:00",
     "paid_at": null
@@ -107,14 +107,14 @@
   {
     "id": 8,
     "service_record_id": 8,
-    "cashier_id": 4,
+    "cashier_id": null,
     "service_price": 220000,
     "discount_percent": 0,
     "discount_amount": 0,
     "vat_percent": 10,
     "vat_amount": 22000,
     "total_amount": 242000,
-    "payment_method": "TRANSFER",
+    "payment_method": null,
     "payment_status": "UNPAID",
     "created_at": "2026-12-09T10:02:00",
     "paid_at": null
