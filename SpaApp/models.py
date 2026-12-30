@@ -180,7 +180,3 @@ if __name__=='__main__':
                 db.session.add(model(**row))
             db.session.flush()
         db.session.commit()
-
-
-
-

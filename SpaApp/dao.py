@@ -382,13 +382,35 @@ def get_receptionist_appointments(status=None, booking_channel=None):
     return query.order_by(Appointment.start_time, Appointment.id).all()
 
 
-def get_pending_appointments():
-    """UC06: Các yêu cầu đặt lịch trực tuyến đang chờ lễ tân xử lý."""
-    return get_receptionist_appointments(
-        status=AppointmentStatus.PENDING,
-        booking_channel=BookingChannel.ONLINE,
-    )
-
+def get_pending_appointments(q=None,date=None,page=1):
+    query = db.session.query(
+        Appointment.id.label('appointment_id'),
+        Customer.fullname.label('fullname'),
+        Customer.phone.label('phone'),
+        Service.name.label('service_name'),
+        Appointment.start_time.label('start_time'),
+        Appointment.end_time.label('end_time'),
+        Appointment.status.label('status'),
+    ).select_from(Appointment) \
+        .join(Customer, Appointment.customer_id == Customer.id) \
+        .join(Service, Appointment.service_id == Service.id) \
+        .filter(
+        Appointment.status == AppointmentStatus.PENDING,
+        Appointment.booking_channel == BookingChannel.ONLINE)
+    if q:
+        query = query.filter(or_(
+            Customer.fullname.contains(q),
+            Customer.phone.contains(q),
+        ))
+    if date:
+        selected_date = dt.strptime(date, '%Y-%m-%d')
+        query = query.filter(
+            func.day(Appointment.start_time) == selected_date.day,
+            func.month(Appointment.start_time) == selected_date.month,
+            func.year(Appointment.start_time) == selected_date.year
+        )
+    return (query.order_by(Appointment.start_time,Appointment.id)
+                .paginate(page=page, per_page=12, error_out=False))
 
 def get_receptionist_appointment_detail(appointment_id):
     row = (db.session.query(Appointment, Customer, Service, Category, User)
@@ -426,7 +448,6 @@ def _get_appointment_time_range(service, start_time):
 
 
 def get_available_technicians(start_time, service_id, exclude_appointment_id=None):
-    """Trả về KTV còn quota trong ngày và không bị trùng khung giờ."""
     try:
         service_id = int(service_id)
     except (TypeError, ValueError):
