@@ -2,6 +2,7 @@ from flask import render_template, request, redirect, abort, flash
 from flask_login import current_user, login_user, logout_user
 from sqlalchemy.exc import SQLAlchemyError
 from datetime import datetime as dt
+from datetime import datetime
 
 from SpaApp import app, login, db, admin, dao
 from SpaApp.models import User, Customer, UserRole, AppointmentStatus
@@ -399,6 +400,366 @@ def submit_service_record(appointment_id):
                            service_record=detail["service_record"], back_date_str=date_str,
                            sr_form_data={"technician_note": note, "customer_feedback": feedback},
                            err_msg=err_msg)
+
+
+# KIỂM TRA QUYỀN
+
+def check_receptionist():
+    return (
+        current_user.is_authenticated
+        and current_user.role == UserRole.RECEPTIONIST
+    )
+
+
+def check_cashier():
+    return (
+        current_user.is_authenticated
+        and current_user.role == UserRole.CASHIER
+    )
+
+
+# RECEPTIONIST - LỄ TÂN
+
+# Trang chủ lễ tân
+@app.route("/receptionist")
+def receptionist_index():
+    if not check_receptionist():
+        return redirect("/login")
+
+    appointments = dao.get_receptionist_appointments()
+    pending_appointments = dao.get_pending_appointments()
+    no_show_appointments = dao.get_no_show_pending_appointments()
+
+    return render_template(
+        "receptionist/index.html",
+        appointments=appointments,
+        pending_appointments=pending_appointments,
+        no_show_appointments=no_show_appointments
+    )
+
+
+# Xem chi tiết lịch hẹn
+@app.route("/receptionist/appointment/<int:appointment_id>")
+def receptionist_appointment_detail(appointment_id):
+    if not check_receptionist():
+        return redirect("/login")
+
+    detail = dao.get_receptionist_appointment_detail(appointment_id)
+
+    if not detail:
+        return redirect("/receptionist")
+
+    technicians = []
+
+    if detail["appointment"].status == AppointmentStatus.PENDING:
+        try:
+            technicians = dao.get_available_technicians(
+                detail["appointment"].start_time,
+                detail["appointment"].service_id,
+                exclude_appointment_id=appointment_id
+            )
+        except ValueError:
+            technicians = []
+
+    return render_template(
+        "receptionist/appointment_detail.html",
+        detail=detail,
+        technicians=technicians
+    )
+
+
+# Lấy danh sách kỹ thuật viên khả dụng
+@app.route("/receptionist/available-technicians")
+def receptionist_available_technicians():
+    if not check_receptionist():
+        return {"error": "Không có quyền truy cập"}, 403
+
+    try:
+        service_id = request.args.get("service_id")
+        start_time = datetime.strptime(
+            request.args.get("start_time"),
+            "%Y-%m-%dT%H:%M"
+        )
+
+        technicians = dao.get_available_technicians(
+            start_time,
+            service_id
+        )
+
+        return {
+            "technicians": [
+                {
+                    "id": tech.id,
+                    "fullname": tech.fullname
+                }
+                for tech in technicians
+            ]
+        }
+
+    except (ValueError, TypeError) as ex:
+        return {"error": str(ex)}, 400
+
+
+# Xác nhận lịch đặt online và phân công kỹ thuật viên
+@app.route(
+    "/receptionist/appointment/<int:appointment_id>/confirm",
+    methods=["POST"]
+)
+def receptionist_confirm_appointment(appointment_id):
+    if not check_receptionist():
+        return redirect("/login")
+
+    try:
+        technician_id = request.form.get("technician_id")
+
+        dao.confirm_appointment(
+            appointment_id,
+            technician_id
+        )
+
+    except ValueError as ex:
+        db.session.rollback()
+        detail = dao.get_receptionist_appointment_detail(appointment_id)
+
+        return render_template(
+            "receptionist/appointment_detail.html",
+            detail=detail,
+            technicians=[],
+            err_msg=str(ex)
+        )
+
+    except SQLAlchemyError:
+        db.session.rollback()
+
+    return redirect("/receptionist")
+
+
+# Hủy lịch hẹn
+@app.route(
+    "/receptionist/appointment/<int:appointment_id>/cancel",
+    methods=["POST"]
+)
+def receptionist_cancel_appointment(appointment_id):
+    if not check_receptionist():
+        return redirect("/login")
+
+    try:
+        reason = request.form.get("reason")
+
+        dao.cancel_appointment(
+            appointment_id,
+            reason
+        )
+
+    except ValueError:
+        db.session.rollback()
+
+    except SQLAlchemyError:
+        db.session.rollback()
+
+    return redirect("/receptionist")
+
+
+# Từ chối yêu cầu đặt lịch online
+@app.route(
+    "/receptionist/appointment/<int:appointment_id>/reject",
+    methods=["POST"]
+)
+def receptionist_reject_appointment(appointment_id):
+    if not check_receptionist():
+        return redirect("/login")
+
+    try:
+        reason = request.form.get("reason")
+
+        dao.reject_pending_appointment(
+            appointment_id,
+            reason
+        )
+
+    except ValueError:
+        db.session.rollback()
+
+    except SQLAlchemyError:
+        db.session.rollback()
+
+    return redirect("/receptionist")
+
+
+# Tạo lịch hẹn cho khách vãng lai
+@app.route("/receptionist/booking", methods=["GET", "POST"])
+def receptionist_booking():
+    if not check_receptionist():
+        return redirect("/login")
+
+    err_msg = None
+    suc_msg = None
+
+    services = dao.get_all_services()
+
+    if request.method == "POST":
+        try:
+            fullname = request.form.get("fullname")
+            phone = request.form.get("phone")
+            service_id = request.form.get("service_id")
+            technician_id = request.form.get("technician_id")
+
+            start_time = datetime.strptime(
+                request.form.get("start_time"),
+                "%Y-%m-%dT%H:%M"
+            )
+
+            dao.create_walkin_appointment(
+                fullname,
+                phone,
+                service_id,
+                start_time,
+                technician_id
+            )
+
+            suc_msg = "Tạo lịch hẹn thành công!"
+
+        except ValueError as ex:
+            db.session.rollback()
+            err_msg = str(ex)
+
+        except SQLAlchemyError:
+            db.session.rollback()
+            err_msg = "Không thể tạo lịch hẹn!"
+
+    return render_template(
+        "receptionist/booking.html",
+        services=services,
+        err_msg=err_msg,
+        suc_msg=suc_msg
+    )
+
+
+# CASHIER - THU NGÂN
+
+# Danh sách và tìm kiếm hóa đơn
+@app.route("/cashier")
+def cashier_index():
+    if not check_cashier():
+        return redirect("/login")
+
+    keyword = request.args.get("keyword", "").strip()
+    payment_status = request.args.get("payment_status", "")
+
+    try:
+        bills = dao.search_bills(
+            keyword=keyword,
+            payment_status=payment_status or None
+        )
+    except (KeyError, ValueError):
+        bills = dao.search_bills(keyword=keyword)
+
+    return render_template(
+        "cashier/index.html",
+        bills=bills,
+        keyword=keyword,
+        payment_status=payment_status
+    )
+
+
+# Xem chi tiết hóa đơn
+@app.route("/cashier/bill/<int:bill_id>")
+def cashier_bill_detail(bill_id):
+    if not check_cashier():
+        return redirect("/login")
+
+    detail = dao.get_bill_detail(bill_id)
+
+    if not detail:
+        return redirect("/cashier")
+
+    return render_template(
+        "cashier/bill_detail.html",
+        detail=detail
+    )
+
+
+# Tính thử hóa đơn trước khi thanh toán
+@app.route(
+    "/cashier/bill/<int:bill_id>/calculate",
+    methods=["POST"]
+)
+def cashier_calculate_bill(bill_id):
+    if not check_cashier():
+        return redirect("/login")
+
+    try:
+        discount_percent = request.form.get(
+            "discount_percent", 0
+        )
+
+        amounts = dao.calculate_bill(
+            bill_id,
+            discount_percent
+        )
+
+        detail = dao.get_bill_detail(bill_id)
+
+        return render_template(
+            "cashier/bill_detail.html",
+            detail=detail,
+            amounts=amounts
+        )
+
+    except ValueError as ex:
+        db.session.rollback()
+
+        return render_template(
+            "cashier/bill_detail.html",
+            detail=dao.get_bill_detail(bill_id),
+            err_msg=str(ex)
+        )
+
+
+# Xác nhận thanh toán
+@app.route(
+    "/cashier/bill/<int:bill_id>/pay",
+    methods=["POST"]
+)
+def cashier_confirm_payment(bill_id):
+    if not check_cashier():
+        return redirect("/login")
+
+    try:
+        discount_percent = request.form.get(
+            "discount_percent", 0
+        )
+
+        payment_method = request.form.get(
+            "payment_method"
+        )
+
+        dao.confirm_payment(
+            bill_id,
+            current_user.id,
+            payment_method,
+            discount_percent
+        )
+
+        return redirect("/cashier")
+
+    except ValueError as ex:
+        db.session.rollback()
+
+        return render_template(
+            "cashier/bill_detail.html",
+            detail=dao.get_bill_detail(bill_id),
+            err_msg=str(ex)
+        )
+
+    except SQLAlchemyError:
+        db.session.rollback()
+
+        return render_template(
+            "cashier/bill_detail.html",
+            detail=dao.get_bill_detail(bill_id),
+            err_msg="Thanh toán thất bại. Vui lòng thử lại!"
+        )
 
 if __name__=="__main__":
     app.run(debug=True, port=5001)

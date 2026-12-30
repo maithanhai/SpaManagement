@@ -2,7 +2,7 @@ import json
 import hashlib
 
 from flask_sqlalchemy.model import Model
-from sqlalchemy import func, and_
+from sqlalchemy import func, and_, or_
 from datetime import datetime as dt, time, timedelta
 from SpaApp import db, app
 from SpaApp.models import User, UserRole, Category, Service, Customer, Bill, Appointment, ServiceRecord, PaymentStatus, \
@@ -359,3 +359,383 @@ def create_service_record(technician_id, appointment_id, note, feedback=None):
     db.session.add(bill)
     db.session.commit()
     return service_record
+
+
+# UC05-UC08: NGHIỆP VỤ LỄ TÂN (Receptionist)
+
+
+
+def get_receptionist_appointments(status=None, booking_channel=None):
+    """Danh sách lịch hẹn kèm khách hàng, dịch vụ và kỹ thuật viên."""
+    query = (db.session.query(Appointment, Customer, Service, User)
+             .join(Customer, Appointment.customer_id == Customer.id)
+             .join(Service, Appointment.service_id == Service.id)
+             .outerjoin(User, Appointment.technician_id == User.id))
+    if status:
+        if isinstance(status, str):
+            status = AppointmentStatus[status]
+        query = query.filter(Appointment.status == status)
+    if booking_channel:
+        if isinstance(booking_channel, str):
+            booking_channel = BookingChannel[booking_channel]
+        query = query.filter(Appointment.booking_channel == booking_channel)
+    return query.order_by(Appointment.start_time, Appointment.id).all()
+
+
+def get_pending_appointments():
+    """UC06: Các yêu cầu đặt lịch trực tuyến đang chờ lễ tân xử lý."""
+    return get_receptionist_appointments(
+        status=AppointmentStatus.PENDING,
+        booking_channel=BookingChannel.ONLINE,
+    )
+
+
+def get_receptionist_appointment_detail(appointment_id):
+    row = (db.session.query(Appointment, Customer, Service, Category, User)
+           .join(Customer, Appointment.customer_id == Customer.id)
+           .join(Service, Appointment.service_id == Service.id)
+           .join(Category, Service.category_id == Category.id)
+           .outerjoin(User, Appointment.technician_id == User.id)
+           .filter(Appointment.id == appointment_id)
+           .first())
+    if not row:
+        return None
+    appointment, customer, service, category, technician = row
+    return {
+        "appointment": appointment,
+        "customer": customer,
+        "service": service,
+        "category": category,
+        "technician": technician,
+    }
+
+
+def _get_appointment_time_range(service, start_time):
+    if not isinstance(start_time, dt):
+        raise ValueError("Thời gian hẹn không hợp lệ.")
+    end_time = start_time + timedelta(minutes=service.duration_minutes)
+    if start_time <= dt.now():
+        raise ValueError("Thời gian bắt đầu phải lớn hơn hiện tại.")
+    if start_time.minute % SLOT_MINUTES != 0 or start_time.second or start_time.microsecond:
+        raise ValueError("Vui lòng chọn giờ theo mốc 30 phút.")
+    if (start_time.date() != end_time.date()
+            or start_time.time() < time(OPEN_HOUR, 0)
+            or end_time.time() > time(CLOSE_HOUR, 0)):
+        raise ValueError(f"Spa chỉ nhận lịch từ {OPEN_HOUR:02d}:00 đến {CLOSE_HOUR:02d}:00.")
+    return end_time
+
+
+def get_available_technicians(start_time, service_id, exclude_appointment_id=None):
+    """Trả về KTV còn quota trong ngày và không bị trùng khung giờ."""
+    try:
+        service_id = int(service_id)
+    except (TypeError, ValueError):
+        raise ValueError("Mã dịch vụ không hợp lệ.")
+    service = Service.query.get(service_id)
+    if not service:
+        raise ValueError("Không tìm thấy dịch vụ.")
+    end_time = _get_appointment_time_range(service, start_time)
+    max_per_day = get_max_per_day()
+    if max_per_day <= 0:
+        return []
+
+    day_start = dt.combine(start_time.date(), time.min)
+    next_day = day_start + timedelta(days=1)
+    blocking_statuses = [
+        AppointmentStatus.CONFIRMED,
+        AppointmentStatus.IN_PROGRESS,
+        AppointmentStatus.NO_SHOW_PENDING,
+    ]
+    technicians = User.query.filter_by(role=UserRole.TECHNICIAN, is_active=True).order_by(User.fullname).all()
+    available = []
+    for technician in technicians:
+        daily_query = Appointment.query.filter(
+            Appointment.technician_id == technician.id,
+            Appointment.start_time >= day_start,
+            Appointment.start_time < next_day,
+            Appointment.status != AppointmentStatus.CANCELLED,
+        )
+        overlap_query = Appointment.query.filter(
+            Appointment.technician_id == technician.id,
+            Appointment.status.in_(blocking_statuses),
+            Appointment.start_time < end_time,
+            Appointment.end_time > start_time,
+        )
+        if exclude_appointment_id is not None:
+            daily_query = daily_query.filter(Appointment.id != exclude_appointment_id)
+            overlap_query = overlap_query.filter(Appointment.id != exclude_appointment_id)
+        if daily_query.count() < max_per_day and overlap_query.first() is None:
+            available.append(technician)
+    return available
+
+
+def confirm_appointment(appointment_id, technician_id):
+    """UC06: Gán KTV, xác nhận lịch online và gửi thông báo cho khách có tài khoản."""
+    try:
+        appointment_id = int(appointment_id)
+        technician_id = int(technician_id)
+    except (TypeError, ValueError):
+        raise ValueError("Mã lịch hẹn hoặc mã kỹ thuật viên không hợp lệ.")
+    appointment = Appointment.query.get(appointment_id)
+    if not appointment:
+        raise ValueError("Không tìm thấy yêu cầu đặt lịch.")
+    if appointment.status != AppointmentStatus.PENDING:
+        raise ValueError("Yêu cầu này đã được xử lý hoặc không còn ở trạng thái chờ.")
+    if appointment.booking_channel != BookingChannel.ONLINE:
+        raise ValueError("Chỉ xác nhận yêu cầu đặt lịch trực tuyến tại chức năng này.")
+
+    technician = User.query.filter_by(
+        id=technician_id, role=UserRole.TECHNICIAN, is_active=True
+    ).first()
+    if not technician:
+        raise ValueError("Kỹ thuật viên không hợp lệ hoặc đã ngừng hoạt động.")
+    available_ids = {tech.id for tech in get_available_technicians(
+        appointment.start_time, appointment.service_id,
+        exclude_appointment_id=appointment.id,
+    )}
+    if technician.id not in available_ids:
+        raise ValueError("Kỹ thuật viên không còn trống ở khung giờ này.")
+
+    try:
+        appointment.technician_id = technician.id
+        appointment.status = AppointmentStatus.CONFIRMED
+        customer = Customer.query.get(appointment.customer_id)
+        create_notification(
+            customer.id,
+            "Đặt lịch đã được xác nhận",
+            "Lịch hẹn của bạn đã được xác nhận và phân công kỹ thuật viên.",
+            appointment_id=appointment.id,
+        )
+        db.session.commit()
+        return appointment
+    except Exception:
+        db.session.rollback()
+        raise
+
+
+def cancel_appointment(appointment_id, reason=None):
+    """Lễ tân hủy lịch PENDING/CONFIRMED và gửi thông báo nếu khách có tài khoản."""
+    appointment = Appointment.query.get(appointment_id)
+    if not appointment:
+        raise ValueError("Không tìm thấy lịch hẹn.")
+    if appointment.status not in (AppointmentStatus.PENDING, AppointmentStatus.CONFIRMED):
+        raise ValueError("Chỉ có thể hủy lịch đang chờ xác nhận hoặc đã xác nhận.")
+    try:
+        appointment.status = AppointmentStatus.CANCELLED
+        customer = Customer.query.get(appointment.customer_id)
+        content = "Lịch hẹn của bạn đã được hủy."
+        if reason and str(reason).strip():
+            content += " Lý do: " + str(reason).strip()[:150]
+        create_notification(
+            customer.id, "Lịch hẹn đã bị hủy", content,
+            appointment_id=appointment.id,
+        )
+        db.session.commit()
+        return appointment
+    except Exception:
+        db.session.rollback()
+        raise
+
+
+def reject_pending_appointment(appointment_id, reason=None):
+    """UC06: Từ chối yêu cầu đặt lịch online bằng trạng thái CANCELLED."""
+    appointment = Appointment.query.get(appointment_id)
+    if not appointment:
+        raise ValueError("Không tìm thấy yêu cầu đặt lịch.")
+    if (appointment.status != AppointmentStatus.PENDING
+            or appointment.booking_channel != BookingChannel.ONLINE):
+        raise ValueError("Chỉ có thể từ chối yêu cầu đặt lịch online đang chờ.")
+    return cancel_appointment(appointment.id, reason or "Yêu cầu đặt lịch không được chấp nhận.")
+
+
+def create_walkin_appointment(fullname, phone, service_id, start_time, technician_id):
+    """UC05: Tạo lịch khách vãng lai; bắt buộc chọn KTV còn khả dụng."""
+    try:
+        service_id = int(service_id)
+        technician_id = int(technician_id)
+    except (TypeError, ValueError):
+        raise ValueError("Mã dịch vụ hoặc mã kỹ thuật viên không hợp lệ.")
+    fullname = (fullname or "").strip()
+    phone = (phone or "").strip()
+    if not fullname or not phone:
+        raise ValueError("Vui lòng nhập họ tên và số điện thoại khách hàng.")
+    service = Service.query.get(service_id)
+    if not service:
+        raise ValueError("Không tìm thấy dịch vụ.")
+    available_ids = {tech.id for tech in get_available_technicians(start_time, service.id)}
+    if technician_id not in available_ids:
+        raise ValueError("Kỹ thuật viên không còn khả dụng ở khung giờ đã chọn.")
+
+    try:
+        customer = Customer.query.filter_by(phone=phone).first()
+        if customer is None:
+            customer = Customer(fullname=fullname, phone=phone, user_id=None)
+            db.session.add(customer)
+            db.session.flush()
+        end_time = _get_appointment_time_range(service, start_time)
+        appointment = Appointment(
+            customer_id=customer.id,
+            service_id=service.id,
+            technician_id=technician_id,
+            start_time=start_time,
+            end_time=end_time,
+            booking_channel=BookingChannel.WALK_IN,
+            status=AppointmentStatus.CONFIRMED,
+        )
+        db.session.add(appointment)
+        db.session.commit()
+        return appointment
+    except Exception:
+        db.session.rollback()
+        raise
+
+
+def get_no_show_pending_appointments():
+    """UC07: Lấy lịch được đánh dấu chờ lễ tân xác nhận khách không đến."""
+    return get_receptionist_appointments(status=AppointmentStatus.NO_SHOW_PENDING)
+
+
+
+# UC12-UC14: NGHIỆP VỤ THU NGÂN (Cashier)
+# Phiếu hóa đơn đã được tạo ở UC11 khi kỹ thuật viên lập ServiceRecord.
+# Thu ngân chỉ tra cứu, tính lại giảm giá/VAT và xác nhận thanh toán.
+
+
+
+def _bill_query():
+    return (db.session.query(Bill, ServiceRecord, Appointment, Customer, Service)
+            .join(ServiceRecord, Bill.service_record_id == ServiceRecord.id)
+            .join(Appointment, ServiceRecord.appointment_id == Appointment.id)
+            .join(Customer, Appointment.customer_id == Customer.id)
+            .join(Service, Appointment.service_id == Service.id))
+
+
+def get_all_bills(payment_status=None):
+    query = _bill_query()
+    if payment_status:
+        if isinstance(payment_status, str):
+            payment_status = PaymentStatus[payment_status]
+        query = query.filter(Bill.payment_status == payment_status)
+    return query.order_by(Bill.created_at.desc(), Bill.id.desc()).all()
+
+
+def search_bills(keyword=None, payment_status=None):
+    """UC12: Tìm hóa đơn theo mã hóa đơn, tên hoặc số điện thoại khách hàng."""
+    query = _bill_query()
+    if keyword is not None and str(keyword).strip():
+        keyword = str(keyword).strip()
+        filters = [Customer.fullname.contains(keyword), Customer.phone.contains(keyword)]
+        if keyword.isdigit():
+            filters.append(Bill.id == int(keyword))
+        query = query.filter(or_(*filters))
+    if payment_status:
+        if isinstance(payment_status, str):
+            payment_status = PaymentStatus[payment_status]
+        query = query.filter(Bill.payment_status == payment_status)
+    return query.order_by(Bill.created_at.desc(), Bill.id.desc()).all()
+
+
+def get_bill_detail(bill_id):
+    row = _bill_query().filter(Bill.id == bill_id).first()
+    if not row:
+        return None
+    bill, service_record, appointment, customer, service = row
+    cashier = User.query.get(bill.cashier_id) if bill.cashier_id else None
+    technician = User.query.get(appointment.technician_id) if appointment.technician_id else None
+    return {
+        "bill": bill,
+        "service_record": service_record,
+        "appointment": appointment,
+        "customer": customer,
+        "service": service,
+        "cashier": cashier,
+        "technician": technician,
+    }
+
+
+def calculate_bill(bill_id, discount_percent=0):
+    """UC13-UC14: Tính giảm giá, VAT và tổng tiền; chưa ghi nhận thanh toán."""
+    bill = Bill.query.get(bill_id)
+    if not bill:
+        raise ValueError("Không tìm thấy hóa đơn.")
+    if bill.payment_status == PaymentStatus.PAID:
+        raise ValueError("Hóa đơn này đã được thanh toán.")
+    try:
+        discount_percent = int(discount_percent)
+    except (TypeError, ValueError):
+        raise ValueError("Phần trăm giảm giá phải là số nguyên.")
+    config = SystemConfig.query.order_by(SystemConfig.id.desc()).first()
+    if not config:
+        raise ValueError("Chưa có cấu hình VAT và mức giảm giá tối đa.")
+    if discount_percent < 0 or discount_percent > config.max_discount_percent:
+        raise ValueError(
+            f"Mức giảm giá phải từ 0 đến {config.max_discount_percent}%."
+        )
+
+    service_price = float(bill.service_price)
+    discount_amount = round(service_price * discount_percent / 100, 2)
+    taxable_amount = service_price - discount_amount
+    vat_percent = int(config.vat_percent)
+    vat_amount = round(taxable_amount * vat_percent / 100, 2)
+    total_amount = round(taxable_amount + vat_amount, 2)
+    return {
+        "service_price": service_price,
+        "discount_percent": discount_percent,
+        "discount_amount": discount_amount,
+        "vat_percent": vat_percent,
+        "vat_amount": vat_amount,
+        "total_amount": total_amount,
+    }
+
+
+def confirm_payment(bill_id, cashier_id, payment_method, discount_percent=0):
+    """UC13: Ghi nhận phương thức thanh toán, cập nhật hóa đơn và báo khách."""
+    cashier = User.query.filter_by(
+        id=cashier_id, role=UserRole.CASHIER, is_active=True
+    ).first()
+    if not cashier:
+        raise ValueError("Tài khoản thu ngân không hợp lệ hoặc đã ngừng hoạt động.")
+    bill = Bill.query.get(bill_id)
+    if not bill:
+        raise ValueError("Không tìm thấy hóa đơn.")
+    if bill.payment_status != PaymentStatus.UNPAID:
+        raise ValueError("Hóa đơn này không ở trạng thái chờ thanh toán.")
+
+    # Chấp nhận enum hoặc chuỗi CASH/TRANSFER từ form.
+    from SpaApp.models import PaymentMethod
+    if isinstance(payment_method, str):
+        try:
+            payment_method = PaymentMethod[payment_method.strip().upper()]
+        except KeyError:
+            raise ValueError("Phương thức thanh toán không hợp lệ.")
+    if payment_method not in (PaymentMethod.CASH, PaymentMethod.TRANSFER):
+        raise ValueError("Phương thức thanh toán không hợp lệ.")
+
+    amounts = calculate_bill(bill.id, discount_percent)
+    detail = get_bill_detail(bill.id)
+    try:
+        bill.cashier_id = cashier.id
+        bill.service_price = amounts["service_price"]
+        bill.discount_percent = amounts["discount_percent"]
+        bill.discount_amount = amounts["discount_amount"]
+        bill.vat_percent = amounts["vat_percent"]
+        bill.vat_amount = amounts["vat_amount"]
+        bill.total_amount = amounts["total_amount"]
+        bill.payment_method = payment_method
+        bill.payment_status = PaymentStatus.PAID
+        bill.paid_at = dt.now()
+
+        # Notification.appointment_id là NOT NULL trong models.py, do đó dùng
+        # appointment_id có sẵn của hóa đơn; khách vãng lai không có user thì bỏ qua.
+        create_notification(
+            detail["customer"].id,
+            "Thanh toán thành công",
+            "Hóa đơn dịch vụ của bạn đã được thanh toán thành công.",
+            appointment_id=detail["appointment"].id,
+            bill_id=bill.id,
+        )
+        db.session.commit()
+        return bill
+    except Exception:
+        db.session.rollback()
+        raise
