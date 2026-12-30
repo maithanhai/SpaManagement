@@ -15,3 +15,17 @@ def check_cashier():
         current_user.is_authenticated
         and current_user.role == UserRole.CASHIER
     )
+
+
+def check_customer():
+    return (
+        current_user.is_authenticated
+        and current_user.role == UserRole.CUSTOMER
+    )
+
+
+def check_technician():
+    return (
+        current_user.is_authenticated
+        and current_user.role == UserRole.TECHNICIAN
+    )

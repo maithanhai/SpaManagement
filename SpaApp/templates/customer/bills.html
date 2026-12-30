@@ -1,0 +1,68 @@
+{% extends 'layout/base.html' %}
+
+{% block title %}Hóa đơn của tôi{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h3 class="fw-bold mb-0">Hóa đơn của tôi</h3>
+        <a href="/customer/appointments" class="btn btn-outline-success">Lịch hẹn của tôi</a>
+    </div>
+
+    {% if err_msg %}
+    <div class="alert alert-danger">{{ err_msg }}</div>
+    {% elif suc_msg %}
+    <div class="alert alert-success">{{ suc_msg }}</div>
+    {% endif %}
+
+    {% if bills %}
+    <div class="card shadow-sm">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Mã hóa đơn</th>
+                        <th>Dịch vụ</th>
+                        <th>Ngày hẹn</th>
+                        <th>Tổng tiền</th>
+                        <th>Trạng thái</th>
+                        <th class="text-end">Thao tác</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for bill, record, appt, service in bills %}
+                    <tr>
+                        <td class="fw-semibold">#{{ "%04d"|format(bill.id) }}</td>
+                        <td>{{ service.name }}</td>
+                        <td>{{ appt.start_time.strftime('%d/%m/%Y %H:%M') }}</td>
+                        <td class="fw-bold text-success">
+                            {{ "{:,.0f}".format(bill.total_amount|float).replace(",", ".") }} VNĐ
+                        </td>
+                        <td>
+                            {% if bill.payment_status.name == 'PAID' %}
+                            <span class="badge bg-success">Đã thanh toán</span>
+                            {% else %}
+                            <span class="badge bg-warning text-dark">Chưa thanh toán</span>
+                            {% endif %}
+                        </td>
+                        <td class="text-end">
+                            <a href="/customer/bills/{{ bill.id }}" class="btn btn-sm btn-outline-success">
+                                Xem chi tiết
+                            </a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    {% elif not err_msg %}
+    <div class="card shadow-sm">
+        <div class="card-body text-center py-5">
+            <h5 class="text-muted mb-0">Bạn chưa có hóa đơn nào</h5>
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}
+

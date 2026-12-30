@@ -4,173 +4,94 @@
 
 {% block content %}
 <div class="container py-4">
-    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
-        <div>
-            <h3 class="text fw-bold mb-1">Đặt lịch dịch vụ trực tuyến</h3>
-        </div>
-        <a href="/customer/appointments" class="btn btn-outline-success">
-            Lịch hẹn của tôi
-        </a>
-    </div>
+    <div class="col-md-8 col-lg-6 mx-auto">
+        <h3 class="text-success fw-bold mb-4">Đặt lịch dịch vụ</h3>
 
-    {% with messages = get_flashed_messages(with_categories=true) %}
-        {% if messages %}
-            {% for category_name, message in messages %}
-            <div class="alert alert-{{ category_name }} alert-dismissible fade show" role="alert">
-                {{ message }}
-                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Đóng"></button>
-            </div>
-            {% endfor %}
+        {% if err_msg %}
+        <div class="alert alert-danger">{{ err_msg }}</div>
+        {% elif suc_msg %}
+        <div class="alert alert-success">
+            {{ suc_msg }}
+            <a href="/customer/appointments" class="alert-link ms-1">Xem lịch hẹn</a>
+        </div>
         {% endif %}
-    {% endwith %}
 
-    {% if err_msg %}
-    <div class="alert alert-danger">{{ err_msg }}</div>
-    {% endif %}
+        <div class="card shadow-sm">
+            <div class="card-body p-4">
+                <form method="GET" action="/customer/appointments/book" class="mb-3">
+                    <label for="cate_id" class="form-label fw-semibold">Loại dịch vụ</label>
+                    <select class="form-select" id="cate_id" name="cate_id" onchange="this.form.submit()">
+                        <option value="">Tất cả loại dịch vụ</option>
+                        {% for c in cates %}
+                        <option value="{{ c.id }}" {% if cate_id == (c.id|string) %}selected{% endif %}>
+                            {{ c.name }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </form>
 
-    {% if not profile_missing %}
-    <div class="row g-4">
-        <div class="col-lg-7">
-            <div class="card shadow-sm">
-                <div class="card-body p-4">
-                    <h5 class="text-success fw-bold mb-3">1. Chọn dịch vụ &amp; thời gian</h5>
-                    <style>
-                        .slot-btn {
-                            border-color: #dee2e6;
-                            color: #6c757d;
-                            background-color: #fff;
-                            transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
-                        }
-                        .slot-btn:hover {
-                            border-color: #198754;
-                            color: #198754;
-                            background-color: #f4fbf7;
-                        }
-                        .btn-check:checked + .slot-btn {
-                            border-color: #198754;
-                            background-color: #198754;
-                            color: #fff;
-                        }
-                        .btn-check:focus + .slot-btn {
-                            box-shadow: 0 0 0 0.2rem rgba(25, 135, 84, 0.2);
-                        }
-                    </style>
-                    <form method="POST" action="/customer/appointments/book">
-                        <input type="hidden" name="action" value="check">
+                <style>
+                    .slot-btn {
+                        border-color: #dee2e6;
+                        color: #6c757d;
+                        background-color: #fff;
+                    }
+                    .slot-btn:hover {
+                        border-color: #198754;
+                        color: #198754;
+                        background-color: #f4fbf7;
+                    }
+                    .btn-check:checked + .slot-btn {
+                        border-color: #198754;
+                        background-color: #198754;
+                        color: #fff;
+                    }
+                </style>
 
-                        <div class="mb-3">
-                            <label for="service_id" class="form-label fw-semibold">
-                                Dịch vụ <span class="text-danger">*</span>
-                            </label>
-                            <select class="form-select" id="service_id" name="service_id" required>
-                                <option value="">-- Chọn dịch vụ --</option>
-                                {% for s in services %}
-                                <option value="{{ s.id }}"
-                                        {% if form_data.service_id == (s.id|string) %}selected{% endif %}>
-                                    {{ s.name }} ({{ s.duration_minutes }} phút - {{ "{:,.0f}".format(s.price|float).replace(",", ".") }} VNĐ)
-                                </option>
-                                {% endfor %}
-                            </select>
-                        </div>
+                <form method="POST" action="/customer/appointments/book">
+                    <input type="hidden" name="cate_id" value="{{ cate_id }}">
 
-                        <div class="mb-3">
-                            <label for="date" class="form-label fw-semibold">
-                                Ngày hẹn <span class="text-danger">*</span>
-                            </label>
-                            <input type="date"
-                                   class="form-control"
-                                   id="date"
-                                   name="date"
-                                   min="{{ min_date }}"
-                                   value="{{ form_data.date }}"
-                                   required>
-                        </div>
+                    <div class="mb-3">
+                        <label for="service_id" class="form-label fw-semibold">Dịch vụ</label>
+                        <select class="form-select" id="service_id" name="service_id" required>
+                            <option value="">-- Chọn dịch vụ --</option>
+                            {% for s in services %}
+                            <option value="{{ s.id }}" {% if service_id == (s.id|string) %}selected{% endif %}>
+                                {{ s.name }} ({{ s.duration_minutes }} phút - {{ "{:,.0f}".format(s.price|float).replace(",", ".") }} VNĐ)
+                            </option>
+                            {% endfor %}
+                        </select>
+                    </div>
 
-                        <div class="mb-3">
-                            <label class="form-label fw-semibold d-block mb-2">
-                                Chọn khung giờ dịch vụ <span class="text-danger">*</span>
-                            </label>
-                            <div class="row row-cols-2 row-cols-sm-3 row-cols-md-4 g-2">
-                                {% for slot in time_slots %}
-                                <div class="col">
-                                    <input type="radio"
-                                           class="btn-check"
-                                           name="time"
-                                           id="slot_{{ loop.index }}"
-                                           value="{{ slot }}"
-                                           autocomplete="off"
-                                           {% if form_data.time == slot %}checked{% endif %}
-                                           required>
-                                    <label class="btn slot-btn w-100 py-2 fw-semibold rounded-3"
-                                           for="slot_{{ loop.index }}">
-                                        {{ slot }}
-                                    </label>
-                                </div>
-                                {% endfor %}
+                    <div class="mb-3">
+                        <label for="date" class="form-label fw-semibold">Chọn ngày</label>
+                        <input type="date" class="form-control" id="date" name="date"
+                               min="{{ min_date }}" value="{{ date_str }}" required>
+                    </div>
+
+                    <div class="mb-4">
+                        <label class="form-label fw-semibold d-block mb-2">Chọn khung giờ</label>
+                        <div class="row row-cols-3 row-cols-sm-4 g-2">
+                            {% for slot in time_slots %}
+                            <div class="col">
+                                <input type="radio" class="btn-check" name="time"
+                                       id="slot_{{ loop.index }}" value="{{ slot }}"
+                                       {% if time_str == slot %}checked{% endif %} required>
+                                <label class="btn slot-btn w-100 py-2 fw-semibold" for="slot_{{ loop.index }}">
+                                    {{ slot }}
+                                </label>
                             </div>
+                            {% endfor %}
                         </div>
-
-                        <button type="submit" class="btn btn-success w-100 py-2 fw-semibold">
-                            Kiểm tra khung giờ
-                        </button>
-                    </form>
-                </div>
-            </div>
-        </div>
-
-        <div class="col-lg-5">
-            {% if check_result and selected_service %}
-            <div class="card shadow-sm border-success">
-                <div class="card-body p-4">
-                    <h5 class="text-success fw-bold mb-3">2. Kết quả kiểm tra khả dụng</h5>
-                    <div class="alert alert-success">
-                        Khung giờ bạn chọn hiện còn <strong>{{ check_result.available_tech_count }}/{{ check_result.total_active_techs }}</strong>
-                        kỹ thuật viên có thể tiếp nhận sơ bộ.
                     </div>
 
-                    <dl class="row mb-3">
-                        <dt class="col-sm-5 text-muted">Dịch vụ</dt>
-                        <dd class="col-sm-7 fw-semibold">{{ selected_service.name }}</dd>
-
-                        <dt class="col-sm-5 text-muted">Thời lượng</dt>
-                        <dd class="col-sm-7">{{ selected_service.duration_minutes }} phút</dd>
-
-                        <dt class="col-sm-5 text-muted">Giá dịch vụ</dt>
-                        <dd class="col-sm-7 fw-bold text-success">
-                            {{ "{:,.0f}".format(selected_service.price|float).replace(",", ".") }} VNĐ
-                        </dd>
-
-                        <dt class="col-sm-5 text-muted">Ngày hẹn</dt>
-                        <dd class="col-sm-7">{{ check_result.start_time.strftime('%d/%m/%Y') }}</dd>
-
-                        <dt class="col-sm-5 text-muted">Giờ dự kiến</dt>
-                        <dd class="col-sm-7 fw-semibold">
-                            {{ check_result.start_time.strftime('%H:%M') }} - {{ check_result.end_time.strftime('%H:%M') }}
-                        </dd>
-                    </dl>
-
-                    {% if check_result.pending_overlap_count > 0 %}
-                    <div class="alert alert-warning small">
-                        Hiện có {{ check_result.pending_overlap_count }} yêu cầu đặt lịch khác đang chờ xác nhận trong khung giờ này.
+                    <div class="d-flex gap-2">
+                        <button type="submit" class="btn btn-success px-4">Xác nhận</button>
+                        <a href="/" class="btn btn-danger px-4">Hủy</a>
                     </div>
-                    {% endif %}
-
-                    <form method="POST"
-                          action="/customer/appointments/book"
-                          onsubmit="this.querySelector('button[type=submit]').disabled = true;">
-                        <input type="hidden" name="action" value="confirm">
-                        <input type="hidden" name="service_id" value="{{ selected_service.id }}">
-                        <input type="hidden" name="date" value="{{ check_result.start_time.strftime('%Y-%m-%d') }}">
-                        <input type="hidden" name="time" value="{{ check_result.start_time.strftime('%H:%M') }}">
-                        <button type="submit" class="btn btn-success w-100">
-                            Xác nhận đặt lịch
-                        </button>
-                    </form>
-                </div>
+                </form>
             </div>
-            {% endif %}
         </div>
     </div>
-    {% endif %}
 </div>
 {% endblock %}
