@@ -119,8 +119,11 @@ def stats_frequency_by_technician(month, year):
     .group_by(User.id, User.fullname, User.username) \
     .order_by(User.id).all()
 
-def get_all_services():
-    return Service.query.order_by(Service.category_id, Service.name).all()
+def get_all_services(cate_id=None):
+    query = Service.query
+    if cate_id:
+        query = query.filter(Service.category_id == int(cate_id))
+    return query.order_by(Service.category_id, Service.name).all()
 
 
 def get_service_by_id(service_id):
@@ -130,7 +133,7 @@ def get_service_by_id(service_id):
         return None
 
 def get_customer_appointments(customer_id):
-    rows = (
+    return (
         db.session.query(Appointment, Service, User)
         .join(Service, Appointment.service_id == Service.id)
         .outerjoin(User, Appointment.technician_id == User.id)
@@ -138,22 +141,57 @@ def get_customer_appointments(customer_id):
         .order_by(Appointment.start_time.desc(), Appointment.id.desc())
         .all()
     )
-    return [{"appointment": a, "service": s, "technician": t} for a, s, t in rows]
 
 
 def get_customer_appointment_detail(customer_id, appointment_id):
-    row = (
-        db.session.query(Appointment, Service, Category, User)
-        .join(Service, Appointment.service_id == Service.id)
-        .join(Category, Service.category_id == Category.id)
-        .outerjoin(User, Appointment.technician_id == User.id)
-        .filter(Appointment.id == appointment_id, Appointment.customer_id == customer_id)
-        .first()
-    )
-    if not row:
+    appointment = Appointment.query.filter_by(id=appointment_id, customer_id=customer_id).first()
+    if not appointment:
         return None
-    a, s, c, t = row
-    return {"appointment": a, "service": s, "category": c, "technician": t}
+    service = Service.query.get(appointment.service_id)
+    category = Category.query.get(service.category_id)
+    technician = User.query.get(appointment.technician_id) if appointment.technician_id else None
+    return {
+        "appointment": appointment,
+        "service": service,
+        "category": category,
+        "technician": technician,
+    }
+
+
+# Hoa don cua khach hang
+def get_customer_bills(customer_id):
+    return (
+        db.session.query(Bill, ServiceRecord, Appointment, Service)
+        .join(ServiceRecord, Bill.service_record_id == ServiceRecord.id)
+        .join(Appointment, ServiceRecord.appointment_id == Appointment.id)
+        .join(Service, Appointment.service_id == Service.id)
+        .filter(Appointment.customer_id == customer_id)
+        .order_by(Bill.created_at.desc(), Bill.id.desc())
+        .all()
+    )
+
+
+def get_customer_bill_detail(customer_id, bill_id):
+    bill = Bill.query.get(bill_id)
+    if not bill:
+        return None
+    service_record = ServiceRecord.query.get(bill.service_record_id)
+    appointment = Appointment.query.get(service_record.appointment_id)
+    if appointment.customer_id != customer_id:
+        return None
+    service = Service.query.get(appointment.service_id)
+    category = Category.query.get(service.category_id)
+    technician = User.query.get(appointment.technician_id) if appointment.technician_id else None
+    cashier = User.query.get(bill.cashier_id) if bill.cashier_id else None
+    return {
+        "bill": bill,
+        "service_record": service_record,
+        "appointment": appointment,
+        "service": service,
+        "category": category,
+        "technician": technician,
+        "cashier": cashier,
+    }
 
 # UC05a: Dat lich truc tuyen
 def get_max_per_day():
@@ -171,11 +209,9 @@ def get_time_slots():
         cur += timedelta(minutes=SLOT_MINUTES)
     return slots
 
-def check_booking_availability(service, start_time, now=None):
-    if now is None:
-        now = dt.now()
+def check_booking_availability(service, start_time):
     end_time = start_time + timedelta(minutes=service.duration_minutes)
-    if start_time <= now:
+    if start_time <= dt.now():
         raise ValueError("Thời gian bắt đầu phải lớn hơn hiện tại.")
     if start_time.minute % SLOT_MINUTES != 0:
         raise ValueError("Vui lòng chọn giờ theo mốc 30 phút.")
@@ -193,7 +229,6 @@ def check_booking_availability(service, start_time, now=None):
     next_day = day_start + timedelta(days=1)
     blocking = [AppointmentStatus.CONFIRMED, AppointmentStatus.IN_PROGRESS, AppointmentStatus.NO_SHOW_PENDING]
 
-    # Dem so KTV chua vuot quota ngay va khong bi trung gio
     free = 0
     for tech in techs:
         so_lich = Appointment.query.filter(
@@ -211,22 +246,12 @@ def check_booking_availability(service, start_time, now=None):
         if so_lich < max_per_day and trung == 0:
             free += 1
 
-    pending = Appointment.query.filter(
-        Appointment.technician_id.is_(None),
-        Appointment.status == AppointmentStatus.PENDING,
-        Appointment.start_time < end_time,
-        Appointment.end_time > start_time,
-    ).count()
     if free == 0:
         raise ValueError("Khung giờ này đã hết kỹ thuật viên trống.")
-    return {
-        "start_time": start_time, "end_time": end_time,
-        "available_tech_count": free, "total_active_techs": len(techs),
-        "pending_overlap_count": pending,
-    }
+    return end_time
 
-def create_booking(customer_id, service, start_time, now=None):
-    check = check_booking_availability(service, start_time, now=now)
+def create_booking(customer_id, service, start_time):
+    end_time = check_booking_availability(service, start_time)
     duplicate = Appointment.query.filter_by(
         customer_id=customer_id, service_id=service.id,
         start_time=start_time, status=AppointmentStatus.PENDING,
@@ -236,7 +261,7 @@ def create_booking(customer_id, service, start_time, now=None):
 
     appointment = Appointment(
         customer_id=customer_id, service_id=service.id, technician_id=None,
-        start_time=check["start_time"], end_time=check["end_time"],
+        start_time=start_time, end_time=end_time,
         booking_channel=BookingChannel.ONLINE, status=AppointmentStatus.PENDING,
     )
     db.session.add(appointment)
@@ -359,6 +384,41 @@ def create_service_record(technician_id, appointment_id, note, feedback=None):
     db.session.add(bill)
     db.session.commit()
     return service_record
+
+
+def get_technician_appointments_by_status(technician_id, status):
+    return (
+        db.session.query(
+            Appointment.id.label('appointment_id'),
+            Appointment.start_time.label('start_time'),
+            Appointment.end_time.label('end_time'),
+            Appointment.status.label('status'),
+            Customer.fullname.label('customer_name'),
+            Service.name.label('service_name'),
+            Service.duration_minutes.label('duration_minutes'),
+        )
+        .select_from(Appointment)
+        .join(Customer, Appointment.customer_id == Customer.id)
+        .join(Service, Appointment.service_id == Service.id)
+        .filter(
+            Appointment.technician_id == technician_id,
+            Appointment.status == status,
+        )
+        .order_by(Appointment.start_time, Appointment.id)
+        .all()
+    )
+
+
+def get_technician_service_records(technician_id):
+    return (
+        db.session.query(ServiceRecord, Appointment, Customer, Service)
+        .join(Appointment, ServiceRecord.appointment_id == Appointment.id)
+        .join(Customer, Appointment.customer_id == Customer.id)
+        .join(Service, Appointment.service_id == Service.id)
+        .filter(Appointment.technician_id == technician_id)
+        .order_by(ServiceRecord.created_at.desc(), ServiceRecord.id.desc())
+        .all()
+    )
 
 
 # UC05-UC08: NGHIỆP VỤ LỄ TÂN (Receptionist)

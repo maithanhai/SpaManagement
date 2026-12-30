@@ -4,25 +4,16 @@
 
 {% block content %}
 <div class="container py-4">
-    <div class="d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-2 mb-4">
-        <h3 class="fw-bold mb-0">
-            Chi tiết lịch hẹn #{{ "%04d"|format(appointment.id) }}
-        </h3>
-        <a href="/customer/appointments" class="btn btn-outline-success">
-            Quay lại danh sách lịch hẹn
-        </a>
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h3 class="fw-bold mb-0">Chi tiết lịch hẹn #{{ "%04d"|format(detail.appointment.id) }}</h3>
+        <a href="/customer/appointments" class="btn btn-outline-success">Quay lại</a>
     </div>
 
-    {% with messages = get_flashed_messages(with_categories=true) %}
-        {% if messages %}
-            {% for category_name, message in messages %}
-            <div class="alert alert-{{ category_name }} alert-dismissible fade show" role="alert">
-                {{ message }}
-                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Đóng"></button>
-            </div>
-            {% endfor %}
-        {% endif %}
-    {% endwith %}
+    {% if err_msg %}
+    <div class="alert alert-danger">{{ err_msg }}</div>
+    {% elif suc_msg %}
+    <div class="alert alert-success">{{ suc_msg }}</div>
+    {% endif %}
 
     <div class="card shadow-sm">
         <div class="card-body p-4">
@@ -31,21 +22,18 @@
                     <h5 class="text-success fw-bold mb-3">Thông tin lịch hẹn</h5>
                     <dl class="row mb-0">
                         <dt class="col-sm-5 text-muted">Mã lịch hẹn</dt>
-                        <dd class="col-sm-7 fw-semibold">#{{ "%04d"|format(appointment.id) }}</dd>
+                        <dd class="col-sm-7 fw-semibold">#{{ "%04d"|format(detail.appointment.id) }}</dd>
 
                         <dt class="col-sm-5 text-muted">Ngày hẹn</dt>
-                        <dd class="col-sm-7">{{ appointment.start_time.strftime('%d/%m/%Y') }}</dd>
+                        <dd class="col-sm-7">{{ detail.appointment.start_time.strftime('%d/%m/%Y') }}</dd>
 
-                        <dt class="col-sm-5 text-muted">Thời gian bắt đầu</dt>
-                        <dd class="col-sm-7">{{ appointment.start_time.strftime('%H:%M') }}</dd>
-
-                        <dt class="col-sm-5 text-muted">Thời gian kết thúc</dt>
-                        <dd class="col-sm-7">{{ appointment.end_time.strftime('%H:%M') }}</dd>
+                        <dt class="col-sm-5 text-muted">Thời gian</dt>
+                        <dd class="col-sm-7">{{ detail.appointment.start_time.strftime('%H:%M') }} - {{ detail.appointment.end_time.strftime('%H:%M') }}</dd>
 
                         <dt class="col-sm-5 text-muted">Kỹ thuật viên</dt>
                         <dd class="col-sm-7">
-                            {% if technician %}
-                                <span class="fw-semibold">{{ technician.fullname }}</span>
+                            {% if detail.technician %}
+                                {{ detail.technician.fullname }}
                             {% else %}
                                 <span class="text-muted">Chưa phân công</span>
                             {% endif %}
@@ -53,26 +41,26 @@
 
                         <dt class="col-sm-5 text-muted">Kênh đặt lịch</dt>
                         <dd class="col-sm-7">
-                            {% if appointment.booking_channel.name == 'ONLINE' %}
-                                Đặt lịch trực tuyến
-                            {% elif appointment.booking_channel.name == 'WALK_IN' %}
-                                Đặt lịch trực tiếp tại spa
+                            {% if detail.appointment.booking_channel.name == 'ONLINE' %}
+                                Trực tuyến
+                            {% elif detail.appointment.booking_channel.name == 'WALK_IN' %}
+                                Tại spa
                             {% endif %}
                         </dd>
 
                         <dt class="col-sm-5 text-muted">Trạng thái</dt>
                         <dd class="col-sm-7">
-                            {% if appointment.status.name == 'PENDING' %}
+                            {% if detail.appointment.status.name == 'PENDING' %}
                             <span class="badge bg-warning text-dark">Chờ xác nhận</span>
-                            {% elif appointment.status.name == 'CONFIRMED' %}
+                            {% elif detail.appointment.status.name == 'CONFIRMED' %}
                             <span class="badge bg-primary">Đã xác nhận</span>
-                            {% elif appointment.status.name == 'IN_PROGRESS' %}
+                            {% elif detail.appointment.status.name == 'IN_PROGRESS' %}
                             <span class="badge bg-info text-dark">Đang thực hiện</span>
-                            {% elif appointment.status.name == 'COMPLETED' %}
+                            {% elif detail.appointment.status.name == 'COMPLETED' %}
                             <span class="badge bg-success">Hoàn thành</span>
-                            {% elif appointment.status.name == 'CANCELLED' %}
+                            {% elif detail.appointment.status.name == 'CANCELLED' %}
                             <span class="badge bg-secondary">Đã hủy</span>
-                            {% elif appointment.status.name == 'NO_SHOW_PENDING' %}
+                            {% elif detail.appointment.status.name == 'NO_SHOW_PENDING' %}
                             <span class="badge bg-danger">Chờ xử lý vắng mặt</span>
                             {% endif %}
                         </dd>
@@ -83,22 +71,22 @@
                     <h5 class="text-success fw-bold mb-3">Thông tin dịch vụ</h5>
                     <dl class="row mb-0">
                         <dt class="col-sm-5 text-muted">Danh mục</dt>
-                        <dd class="col-sm-7">{{ category.name }}</dd>
+                        <dd class="col-sm-7">{{ detail.category.name }}</dd>
 
                         <dt class="col-sm-5 text-muted">Dịch vụ</dt>
-                        <dd class="col-sm-7 fw-semibold">{{ service.name }}</dd>
+                        <dd class="col-sm-7 fw-semibold">{{ detail.service.name }}</dd>
 
                         <dt class="col-sm-5 text-muted">Thời lượng</dt>
-                        <dd class="col-sm-7">{{ service.duration_minutes }} phút</dd>
+                        <dd class="col-sm-7">{{ detail.service.duration_minutes }} phút</dd>
 
                         <dt class="col-sm-5 text-muted">Giá dịch vụ</dt>
                         <dd class="col-sm-7 fw-bold text-success">
-                            {{ "{:,.0f}".format(service.price|float).replace(",", ".") }} VNĐ
+                            {{ "{:,.0f}".format(detail.service.price|float).replace(",", ".") }} VNĐ
                         </dd>
 
-                        {% if service.description %}
+                        {% if detail.service.description %}
                         <dt class="col-sm-5 text-muted">Mô tả</dt>
-                        <dd class="col-sm-7 text-muted">{{ service.description }}</dd>
+                        <dd class="col-sm-7 text-muted">{{ detail.service.description }}</dd>
                         {% endif %}
                     </dl>
                 </div>

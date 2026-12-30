@@ -4,31 +4,18 @@
 
 {% block content %}
 <div class="container py-4">
-    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
-        <div>
-            <h3 class="fw-bold mb-1">Lịch hẹn của tôi</h3>
-        </div>
-        <div class="d-flex flex-wrap gap-2">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h3 class="fw-bold mb-0">Lịch hẹn của tôi</h3>
+        <div class="d-flex gap-2">
             <a href="/customer/appointments/book" class="btn btn-success">Đặt lịch mới</a>
-            <a href="/" class="btn btn-outline-success">Xem danh sách dịch vụ</a>
+            <a href="/" class="btn btn-outline-success">Xem dịch vụ</a>
         </div>
     </div>
-
-    {% with messages = get_flashed_messages(with_categories=true) %}
-        {% if messages %}
-            {% for category_name, message in messages %}
-            <div class="alert alert-{{ category_name }} alert-dismissible fade show" role="alert">
-                {{ message }}
-                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Đóng"></button>
-            </div>
-            {% endfor %}
-        {% endif %}
-    {% endwith %}
 
     {% if err_msg %}
-    <div class="alert alert-danger">
-        {{ err_msg }}
-    </div>
+    <div class="alert alert-danger">{{ err_msg }}</div>
+    {% elif suc_msg %}
+    <div class="alert alert-success">{{ suc_msg }}</div>
     {% endif %}
 
     {% if appointments %}
@@ -47,19 +34,18 @@
                     </tr>
                 </thead>
                 <tbody>
-                    {% for item in appointments %}
-                    {% set appt = item.appointment %}
+                    {% for appt, service, tech in appointments %}
                     <tr>
                         <td class="fw-semibold">#{{ "%04d"|format(appt.id) }}</td>
                         <td>
-                            <div class="fw-semibold">{{ item.service.name }}</div>
-                            <small class="text-muted">{{ item.service.duration_minutes }} phút</small>
+                            <div class="fw-semibold">{{ service.name }}</div>
+                            <small class="text-muted">{{ service.duration_minutes }} phút</small>
                         </td>
                         <td>{{ appt.start_time.strftime('%d/%m/%Y') }}</td>
                         <td>{{ appt.start_time.strftime('%H:%M') }} - {{ appt.end_time.strftime('%H:%M') }}</td>
                         <td>
-                            {% if item.technician %}
-                                {{ item.technician.fullname }}
+                            {% if tech %}
+                                {{ tech.fullname }}
                             {% else %}
                                 <span class="text-muted">Chưa phân công</span>
                             {% endif %}
@@ -80,8 +66,7 @@
                             {% endif %}
                         </td>
                         <td class="text-end">
-                            <a href="/customer/appointments/{{ appt.id }}"
-                               class="btn btn-sm btn-outline-success">
+                            <a href="/customer/appointments/{{ appt.id }}" class="btn btn-sm btn-outline-success">
                                 Xem chi tiết
                             </a>
                         </td>
@@ -94,14 +79,8 @@
     {% elif not err_msg %}
     <div class="card shadow-sm">
         <div class="card-body text-center py-5">
-            <h5 class="text-muted">Bạn chưa có lịch hẹn nào</h5>
-            <p class="text-muted mb-3">
-                Hãy khám phá các dịch vụ của spa để lựa chọn liệu trình phù hợp.
-            </p>
-            <div class="d-flex justify-content-center flex-wrap gap-2">
-                <a href="/customer/appointments/book" class="btn btn-success">Đặt lịch ngay</a>
-                <a href="/" class="btn btn-outline-success">Xem tất cả dịch vụ</a>
-            </div>
+            <h5 class="text-muted mb-3">Bạn chưa có lịch hẹn nào</h5>
+            <a href="/customer/appointments/book" class="btn btn-success">Đặt lịch ngay</a>
         </div>
     </div>
     {% endif %}
