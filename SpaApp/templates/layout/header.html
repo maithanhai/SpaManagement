@@ -37,13 +37,10 @@
                 <!-- Le tan -->
                 {% elif current_user.role.name == 'RECEPTIONIST' %}
                     <li class="nav-item">
-                        <a class="nav-link" href="#">Tổng quan</a>
+                        <a class="nav-link" href="/receptionist">Yêu cầu đặt lịch</a>
                     </li>
                     <li class="nav-item">
                         <a class="nav-link" href="#">Tiếp nhận khách</a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link" href="#">Yêu cầu đặt lịch</a>
                     </li>
                     <li class="nav-item">
                         <a class="nav-link" href="#">Quản lý lịch hẹn</a>
@@ -64,12 +61,8 @@
                 <!-- Thu ngan -->
                 {% elif current_user.role.name == 'CASHIER' %}
                     <li class="nav-item">
-                        <a class="nav-link" href="#">Lập hóa đơn</a>
+                        <a class="nav-link" href="/cashier">Quản lý hóa đơn</a>
                     </li>
-                    <li class="nav-item">
-                        <a class="nav-link" href="#">Tra cứu hóa đơn</a>
-                    </li>
-
                 {% endif %}
 
             </ul>
@@ -77,11 +70,10 @@
             <!-- Tim kiem -->
             {% if not current_user.is_authenticated or current_user.role.name == 'CUSTOMER' %}
             <form class="d-flex me-lg-3 mb-2 mb-lg-0">
-                <!-- Them cate_id hien tai de tim kiem -->
                 {%if request.args.get('cate_id')%}
                 <input type="hidden" name="cate_id" value="{{ request.args.get('cate_id') }}">
                 {%endif%}
-                <input class="form-control me-2" type="text" name="q" placeholder="Tìm kiếm tên dịch vụ...">
+                <input class="form-control me-2" type="text" name="q" value="{{q}}" placeholder="Tìm kiếm tên dịch vụ...">
                 <button class="btn btn-outline-success" type="submit">Tìm</button>
             </form>
             {% endif %}

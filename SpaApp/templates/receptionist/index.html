@@ -1,0 +1,132 @@
+{%extends 'layout/base.html'%}
+
+{%block title%}Yêu cầu đặt lịch{%endblock%}
+{%block content%}
+<div class="container py-4">
+    <div class="d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-2 mb-4">
+        <h3 class="fw-bold mb-0">
+            Yêu cầu đặt lịch
+        </h3>
+    </div>
+
+    {% if err_msg %}
+    <div class="alert alert-danger">{{err_msg}}</div>
+    {% elif suc_msg %}
+    <div class="alert alert-success">{{ suc_msg }}</div>
+    {% endif %}
+
+    <div class="card shadow-sm mb-4">
+        <div class="card-body">
+            <form method="GET" action="/receptionist" class="row g-3 align-items-end">
+                <div class="col-md-4 col-lg-3">
+                    <label for="q" class="form-label fw-semibold">Tên hoặc SĐT khách hàng:</label>
+                    <input type="text" class="form-control" id="q" name="q"
+                           value="{{q or ''}}" placeholder="Nhập tên hoặc SĐT khách hàng...">
+                </div>
+                <div class="col-md-4 col-lg-3">
+                    <label for="date" class="form-label fw-semibold">Ngày hẹn</label>
+                    <input type="date" class="form-control" id="date" name="date" value="{{date or ''}}" min="{{min_date}}">
+                </div>
+                <div class="col-lg-auto d-flex gap-2">
+                    <button type="submit" class="btn btn-success">Lọc</button>
+                    <a href="/receptionist" class="btn btn-outline-secondary">Xóa bộ lọc</a>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="card shadow-sm mb-3">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th scope="col" class="text-nowrap">Mã lịch</th>
+                        <th scope="col">Khách hàng / SĐT</th>
+                        <th scope="col">Dịch vụ</th>
+                        <th scope="col" class="text-nowrap">Ngày hẹn</th>
+                        <th scope="col" class="text-nowrap">Giờ dự kiến</th>
+                        <th scope="col" class="text-nowrap">Trạng thái</th>
+                        <th scope="col" class="text-end">Thao tác</th>
+                    </tr>
+                </thead>
+                <tbody>
+                {% for appointment in appointments %}
+                    <tr>
+                        <td>#{{ "%04d"|format(appointment.appointment_id) }}</td>
+                        <td>
+                            <div>{{ appointment.fullname }}</div>
+                            <small class="text-muted">SĐT - {{appointment.phone}}</small>
+                        </td>
+                        <td>{{ appointment.service_name }}</td>
+                        <td>{{ appointment.start_time.strftime('%d/%m/%Y') }}</td>
+                        <td>
+                            {{ appointment.start_time.strftime('%H:%M') }}
+                            - {{ appointment.end_time.strftime('%H:%M') }}
+                        </td>
+                        <td>
+                            <span class="badge bg-warning text-dark">Chờ xác nhận</span>
+                        </td>
+                        <td class="text-end">
+                            <a href="/receptionist/appointments/{{appointment.appointment_id}}"
+                               class="btn btn-success btn-sm">
+                                Xử lý
+                            </a>
+                            <form method="POST"
+                                  action="/receptionist/appointments/{{ appointment.appointment_id }}/reject"
+                                  class="d-inline">
+                                <button type="submit" class="btn btn-danger btn-sm">
+                                    Từ chối
+                                </button>
+                            </form>
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="7" class="text-center text-muted py-4">
+                            Không tìm thấy yêu cầu đặt lịch phù hợp.
+                        </td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+     {% if pagination.pages > 1 %}
+        <nav class="mt-4">
+            <ul class="pagination justify-content-center">
+                {% if pagination.has_prev %}
+                <li class="page-item">
+                    <a class="page-link"
+                       href="/receptionist?page={{ pagination.prev_num }}&amp;q={{q or ''}}&amp;date={{date or ''}}">
+                        Trước
+                    </a>
+                </li>
+                {% endif %}
+                {% for p in pagination.iter_pages() %}
+                    {% if p %}
+                        <li class="page-item {% if p == pagination.page %}active{% endif %}">
+                            <a class="page-link"
+                               href="/receptionist?page={{p}}&amp;q={{q or ''}}&amp;date={{date or ''}}">
+                                {{p}}
+                            </a>
+                        </li>
+                    {% else %}
+                        <li class="page-item disabled">
+                            <span class="page-link">...</span>
+                        </li>
+                    {% endif %}
+                {% endfor %}
+
+                {% if pagination.has_next %}
+                <li class="page-item">
+                    <a class="page-link"
+                       href="/receptionist?page={{pagination.next_num}}&amp;q={{q or ''}}&amp;date={{date or ''}}">
+                        Sau
+                    </a>
+                </li>
+                {% endif %}
+            </ul>
+        </nav>
+        {% endif %}
+    </div>
+{%endblock%}
