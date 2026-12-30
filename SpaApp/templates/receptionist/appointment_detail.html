@@ -5,64 +5,59 @@
 {% block content %}
 <div class="container py-4">
     <div class="d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-2 mb-4">
-        <h3 class="fw-bold mb-0">
-            Chi tiết lịch hẹn #{{ "%04d"|format(detail.appointment.id) }}
-        </h3>
-        <a href="/receptionist" class="btn btn-outline-success">
-            Quay lại danh sách lịch hẹn
-        </a>
+        <h3 class="fw-bold mb-0">Chi tiết lịch hẹn #{{ "%04d"|format(detail.appointment.id) }}</h3>
+        <a href="{% if detail.appointment.status.name == 'PENDING' %}/receptionist{% else %}/receptionist/appointments{% endif %}" class="btn btn-outline-success">Quay lại danh sách</a>
     </div>
 
     {% if err_msg %}
-    <div class="alert alert-danger">{{ err_msg }}</div>
-    {% elif succ_msg %}
-    <div class="alert alert-success">{{ succ_msg }}</div>
+    <div class="alert alert-danger">{{err_msg}}</div>
     {% endif %}
 
-    <div class="card shadow-sm">
-        <div class="card-body p-4">
-            <div class="row g-4">
-                <div class="col-md-6">
-                    <h5 class="text-success fw-bold mb-3">Thông tin lịch hẹn</h5>
+    <div class="row g-4">
+        <div class="{% if detail.appointment.status.name == 'PENDING' %}col-lg-6{% else %}col-12{% endif %}">
+            <h6 class="fw-bold text-uppercase mb-3">Thông tin chi tiết</h6>
+
+            <div class="card mb-3">
+                <div class="card-body">
+                    <h6 class="fw-bold mb-3">Thông tin khách hàng</h6>
                     <dl class="row mb-0">
-                        <dt class="col-sm-5 text-muted">Mã lịch hẹn</dt>
-                        <dd class="col-sm-7 fw-semibold">#{{ "%04d"|format(detail.appointment.id) }}</dd>
+                        <dt class="col-sm-5 text-muted fw-normal">Họ tên</dt>
+                        <dd class="col-sm-7">{{ detail.customer.fullname }}</dd>
 
-                        <dt class="col-sm-5 text-muted">Khách hàng</dt>
-                        <dd class="col-sm-7 fw-semibold">{{ detail.customer.fullname }}</dd>
+                        <dt class="col-sm-5 text-muted fw-normal">Số điện thoại</dt>
+                        <dd class="col-sm-7 mb-0">{{ detail.customer.phone }}</dd>
+                    </dl>
+                </div>
+            </div>
 
-                        <dt class="col-sm-5 text-muted">Số điện thoại</dt>
-                        <dd class="col-sm-7">{{ detail.customer.phone }}</dd>
+            <div class="card">
+                <div class="card-body">
+                    <h6 class="fw-bold mb-3">Thông tin lịch hẹn</h6>
+                    <dl class="row mb-0">
+                        <dt class="col-sm-5 text-muted fw-normal">Dịch vụ</dt>
+                        <dd class="col-sm-7 fw-semibold">{{ detail.service.name }}</dd>
 
-                        <dt class="col-sm-5 text-muted">Ngày hẹn</dt>
+                        <dt class="col-sm-5 text-muted fw-normal">Giá dịch vụ</dt>
+                        <dd class="col-sm-7">{{ "{:,.0f}".format(detail.service.price|float).replace(",", ".") }} VNĐ</dd>
+
+                        <dt class="col-sm-5 text-muted fw-normal">Thời lượng</dt>
+                        <dd class="col-sm-7">{{ detail.service.duration_minutes }} phút</dd>
+
+                        <dt class="col-sm-5 text-muted fw-normal">Ngày hẹn</dt>
                         <dd class="col-sm-7">{{ detail.appointment.start_time.strftime('%d/%m/%Y') }}</dd>
 
-                        <dt class="col-sm-5 text-muted">Thời gian bắt đầu</dt>
-                        <dd class="col-sm-7">{{ detail.appointment.start_time.strftime('%H:%M') }}</dd>
-
-                        <dt class="col-sm-5 text-muted">Thời gian kết thúc</dt>
-                        <dd class="col-sm-7">{{ detail.appointment.end_time.strftime('%H:%M') }}</dd>
-
-                        <dt class="col-sm-5 text-muted">Kỹ thuật viên</dt>
+                        <dt class="col-sm-5 text-muted fw-normal">Giờ dự kiến</dt>
                         <dd class="col-sm-7">
-                            {% if detail.technician %}
-                                <span class="fw-semibold">{{ detail.technician.fullname }}</span>
-                            {% else %}
-                                <span class="text-muted">Chưa phân công</span>
-                            {% endif %}
+                            {{detail.appointment.start_time.strftime('%H:%M')}} - {{detail.appointment.end_time.strftime('%H:%M')}}
                         </dd>
 
-                        <dt class="col-sm-5 text-muted">Kênh đặt lịch</dt>
-                        <dd class="col-sm-7">
-                            {% if detail.appointment.booking_channel.name == 'ONLINE' %}
-                                Đặt lịch trực tuyến
-                            {% elif detail.appointment.booking_channel.name == 'WALK_IN' %}
-                                Đặt lịch trực tiếp tại spa
-                            {% endif %}
-                        </dd>
+                        {% if detail.technician %}
+                        <dt class="col-sm-5 text-muted fw-normal">Kỹ thuật viên</dt>
+                        <dd class="col-sm-7">{{ detail.technician.fullname }}</dd>
+                        {% endif %}
 
-                        <dt class="col-sm-5 text-muted">Trạng thái</dt>
-                        <dd class="col-sm-7">
+                        <dt class="col-sm-5 text-muted fw-normal">Trạng thái</dt>
+                        <dd class="col-sm-7 mb-0">
                             {% if detail.appointment.status.name == 'PENDING' %}
                             <span class="badge bg-warning text-dark">Chờ xác nhận</span>
                             {% elif detail.appointment.status.name == 'CONFIRMED' %}
@@ -72,73 +67,69 @@
                             {% elif detail.appointment.status.name == 'COMPLETED' %}
                             <span class="badge bg-success">Hoàn thành</span>
                             {% elif detail.appointment.status.name == 'CANCELLED' %}
-                            <span class="badge bg-secondary">Đã hủy</span>
+                            <span class="badge bg-danger">Đã hủy</span>
                             {% elif detail.appointment.status.name == 'NO_SHOW_PENDING' %}
-                            <span class="badge bg-danger">Chờ xử lý vắng mặt</span>
+                            <span class="badge bg-warning">Chờ xử lý vắng mặt</span>
                             {% endif %}
                         </dd>
                     </dl>
                 </div>
+                {% if detail.appointment.status.name == 'CONFIRMED' %}
+                <div class="card-footer bg-transparent text-end">
+                    <form method="POST" action="/receptionist/appointments/{{ detail.appointment.id }}/cancel">
+                        <button type="submit" class="btn btn-danger">Hủy lịch hẹn</button>
+                    </form>
+                </div>
+                {% elif detail.appointment.status.name == 'NO_SHOW_PENDING' %}
+                <div class="card-footer bg-transparent text-end">
+                    <form method="POST" action="/receptionist/appointments/{{ detail.appointment.id }}/cancel">
+                        <button type="submit" class="btn btn-danger">Xác nhận khách không đến</button>
+                    </form>
+                </div>
+                {% endif %}
+            </div>
+        </div>
 
-                <div class="col-md-6">
-                    <h5 class="text-success fw-bold mb-3">Thông tin dịch vụ</h5>
-                    <dl class="row mb-0">
-                        <dt class="col-sm-5 text-muted">Danh mục</dt>
-                        <dd class="col-sm-7">{{ detail.category.name }}</dd>
+        {% if detail.appointment.status.name == 'PENDING' %}
+        <div class="col-lg-6">
+            <h6 class="fw-bold text-uppercase mb-3">Xử lý yêu cầu</h6>
+            <div class="card">
+                <div class="card-body">
+                    <h6 class="fw-bold mb-3">Phân công kỹ thuật viên</h6>
+                    {% if not technicians %}
+                    <div class="alert alert-warning">Không có kỹ thuật viên nào có thể tiếp nhận lịch đặt!</div>
+                    {%else%}
+                    <div class="alert alert-success">Hệ thống kiểm tra có {{technicians|length}} KTV khả dụng.</div>
+                    {% endif %}
+                    <form method="POST" action="/receptionist/appointment/{{detail.appointment.id}}/confirm">
+                        <div class="mb-3">
+                            <label for="technician_id" class="form-label">Kỹ thuật viên khả dụng</label>
+                            <select class="form-select" id="technician_id" name="technician_id" required
+                                    {% if not technicians %}disabled{% endif %}>
+                                <option value="">-- Chọn kỹ thuật viên --</option>
+                                {% for technician in technicians %}
+                                <option value="{{ technician.id }}"
+                                        {% if request.form.get('technician_id') == technician.id|string %}selected{% endif %}>
+                                    {{technician.fullname}} ({{technician.username}})
+                                </option>
+                                {% endfor %}
+                            </select>
+                        </div>
 
-                        <dt class="col-sm-5 text-muted">Dịch vụ</dt>
-                        <dd class="col-sm-7 fw-semibold">{{ detail.service.name }}</dd>
-
-                        <dt class="col-sm-5 text-muted">Thời lượng</dt>
-                        <dd class="col-sm-7">{{ detail.service.duration_minutes }} phút</dd>
-
-                        <dt class="col-sm-5 text-muted">Giá dịch vụ</dt>
-                        <dd class="col-sm-7 fw-bold text-success">
-                            {{ "{:,.0f}".format(detail.service.price|float).replace(",", ".") }} VNĐ
-                        </dd>
-
-                        {% if detail.service.description %}
-                        <dt class="col-sm-5 text-muted">Mô tả</dt>
-                        <dd class="col-sm-7 text-muted">{{ detail.service.description }}</dd>
-                        {% endif %}
-                    </dl>
+                        <div class="d-flex flex-wrap gap-2">
+                            <button type="submit" class="btn btn-success" {% if not technicians %}disabled{% endif %}>
+                                Xác nhận đơn đặt
+                            </button>
+                            <button type="submit" class="btn btn-outline-danger"
+                                    formaction="/receptionist/appointments/{{ detail.appointment.id }}/reject" formnovalidate>
+                                Từ chối
+                            </button>
+                        </div>
+                    </form>
                 </div>
             </div>
-
-            {% if detail.appointment.status.name == 'PENDING' %}
-            <hr class="my-4">
-
-            <h5 class="text-success fw-bold mb-3">Phân công kỹ thuật viên</h5>
-            {% if not technicians %}
-            <div class="alert alert-warning">Không có kỹ thuật viên khả dụng cho khung giờ này.</div>
-            {% endif %}
-            <form method="POST" action="/receptionist/appointment/{{ detail.appointment.id }}/confirm">
-                <div class="row g-3 align-items-end">
-                    <div class="col-md-8 col-lg-6">
-                        <label for="technician_id" class="form-label fw-semibold">Kỹ thuật viên khả dụng</label>
-                        <select class="form-select" id="technician_id" name="technician_id" required
-                                {% if not technicians %}disabled{% endif %}>
-                            <option value="">-- Chọn kỹ thuật viên --</option>
-                            {% for technician in technicians %}
-                            <option value="{{ technician.id }}"
-                                    {% if request.form.get('technician_id') == technician.id|string %}selected{% endif %}>
-                                {{ technician.fullname }} ({{ technician.username }})
-                            </option>
-                            {% endfor %}
-                        </select>
-                    </div>
-                    <div class="col-md-auto">
-                        <button type="submit" class="btn btn-success" {% if not technicians %}disabled{% endif %}>
-                            Xác nhận và phân công
-                        </button>
-                    </div>
-                </div>
-            </form>
-            <form method="POST" action="/receptionist/appointments/{{ detail.appointment.id }}/reject" class="mt-3">
-                <button type="submit" class="btn btn-outline-danger">Từ chối yêu cầu</button>
-            </form>
-            {% endif %}
         </div>
+        {% endif %}
     </div>
 </div>
 {% endblock %}

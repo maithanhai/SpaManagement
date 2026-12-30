@@ -1,0 +1,146 @@
+{% extends 'layout/base.html' %}
+
+{% block title %}Tiếp nhận khách{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+    <h3 class="fw-bold mb-4">Tiếp nhận khách</h3>
+
+    {% if err_msg %}
+    <div class="alert alert-danger">{{ err_msg }}</div>
+    {% elif suc_msg %}
+    <div class="alert alert-success">{{ suc_msg }}</div>
+    {% endif %}
+
+    <style>
+        .slot-btn {
+            border-color: #dee2e6;
+            color: #6c757d;
+            background-color: #fff;
+            transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+        }
+        .slot-btn:hover {
+            border-color: #198754;
+            color: #198754;
+            background-color: #f4fbf7;
+        }
+        .btn-check:checked + .slot-btn {
+            border-color: #198754;
+            background-color: #198754;
+            color: #fff;
+        }
+        .btn-check:focus + .slot-btn {
+            box-shadow: 0 0 0 0.2rem rgba(25, 135, 84, 0.2);
+        }
+    </style>
+
+    <form method="POST" action="/receptionist/booking">
+        <div class="card mb-4">
+            <div class="card-body">
+                <h6 class="fw-bold mb-3">Thông tin khách hàng</h6>
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label for="phone" class="form-label">Số điện thoại</label>
+                        <div class="input-group">
+                            <input type="tel" class="form-control" id="phone" name="phone"
+                                   value="{{ request.values.get('phone', '') }}" required>
+                            <button type="submit" class="btn btn-outline-success"
+                                    formmethod="GET" name="action" value="find_customer" formnovalidate>
+                                Tìm
+                            </button>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <label for="fullname" class="form-label">Họ tên</label>
+                        <input type="text" class="form-control" id="fullname" name="fullname"
+                               value="{{ customer.fullname if customer else request.values.get('fullname', '') }}"
+                               maxlength="45" required>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="row g-4">
+            <div class="col-lg-7">
+                <div class="card shadow-sm mb-3">
+                    <div class="card-body p-4">
+                        <div class="row g-3">
+                            <div class="col-12">
+                                <label for="service_id" class="form-label">Dịch vụ <span class="text-danger">*</span></label>
+                                <select class="form-select" id="service_id" name="service_id" required>
+                                    <option value="">-- Chọn dịch vụ --</option>
+                                    {% for service in services %}
+                                    <option value="{{ service.id }}"
+                                            {% if request.values.get('service_id') == service.id|string %}selected{% endif %}>
+                                        {{ service.name }} ({{ service.duration_minutes }} phút - {{ "{:,.0f}".format(service.price|float).replace(",", ".") }} VNĐ)
+                                    </option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="col-12">
+                                <label for="date" class="form-label">Ngày hẹn <span class="text-danger">*</span></label>
+                                <input type="date" class="form-control" id="date" name="date"
+                                       {% if min_date %}min="{{ min_date }}"{% endif %}
+                                       value="{{ request.values.get('date') or min_date or '' }}" required>
+                            </div>
+                            <div class="col-12">
+                                <label class="form-label d-block mb-2">Chọn khung giờ dịch vụ <span class="text-danger">*</span></label>
+                                <div class="row row-cols-2 row-cols-sm-3 row-cols-md-4 g-2">
+                                    {% for slot in time_slots %}
+                                    <div class="col">
+                                        <input type="radio" class="btn-check" name="time"
+                                               id="slot_{{ loop.index }}" value="{{ slot }}" autocomplete="off"
+                                               {% if request.values.get('time') == slot %}checked{% endif %} required>
+                                        <label class="btn slot-btn w-100 py-2 fw-semibold rounded-3"
+                                               for="slot_{{ loop.index }}">{{ slot }}</label>
+                                    </div>
+                                    {% endfor %}
+                                </div>
+                            </div>
+                            <div class="col-12">
+                                <button type="submit" class="btn btn-success w-100 py-2 fw-semibold"
+                                        formmethod="GET" name="action" value="check_technicians" formnovalidate>
+                                    Kiểm tra khung giờ
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            {% if request.values.get('action') == 'check_technicians' or technicians %}
+            <div class="col-lg-5">
+                <div class="card shadow-sm border-success">
+                    <div class="card-body p-4">
+                        <h5 class="text-success fw-bold mb-3">Phân công kỹ thuật viên</h5>
+                        {% if technicians %}
+                        <div class="alert alert-success">Có {{technicians|length}} kỹ thuật viên khả dụng.</div>
+                        {% else %}
+                        <div class="alert alert-warning">Không có kỹ thuật viên khả dụng trong khung giờ đã chọn.</div>
+                        {% endif %}
+                        <div class="mb-3">
+                            <label for="technician_id" class="form-label">Kỹ thuật viên khả dụng</label>
+                            <select class="form-select" id="technician_id" name="technician_id" required
+                                    {% if not technicians %}disabled{% endif %}>
+                                <option value="">-- Chọn kỹ thuật viên --</option>
+                                {% for technician in technicians %}
+                                <option value="{{ technician.id }}"
+                                        {% if request.values.get('technician_id') == technician.id|string %}selected{% endif %}>
+                                    {{ technician.fullname }} ({{ technician.username }})
+                                </option>
+                                {% endfor %}
+                            </select>
+                        </div>
+
+                        <button type="submit" class="btn btn-success w-100" name="action" value="create"
+                                {% if not technicians %}disabled{% endif %}>
+                            Tạo lịch và phân công
+                        </button>
+                    </div>
+                </div>
+            </div>
+            {% endif %}
+        </div>
+    </form>
+</div>
+{% endblock %}
