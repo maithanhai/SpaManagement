@@ -27,6 +27,9 @@ def add_user(fullname, username, password):
 def get_user_by_id(user_id):
     return User.query.get(user_id)
 
+def get_customer_by_phone(phone):
+    return Customer.query.filter_by(phone=phone).first()
+
 def load_categories():
     return Category.query
 
@@ -362,9 +365,6 @@ def create_service_record(technician_id, appointment_id, note, feedback=None):
 
 
 # UC05-UC08: NGHIỆP VỤ LỄ TÂN (Receptionist)
-
-
-
 def get_receptionist_appointments(status=None, booking_channel=None):
     """Danh sách lịch hẹn kèm khách hàng, dịch vụ và kỹ thuật viên."""
     query = (db.session.query(Appointment, Customer, Service, User)
@@ -381,6 +381,36 @@ def get_receptionist_appointments(status=None, booking_channel=None):
         query = query.filter(Appointment.booking_channel == booking_channel)
     return query.order_by(Appointment.start_time, Appointment.id).all()
 
+def get_appointments_for_processing(q=None, date=None, status=None,booking_channel=None, page=1):
+    query = (db.session.query(Appointment, Customer, Service, User)
+             .join(Customer, Appointment.customer_id == Customer.id)
+             .join(Service, Appointment.service_id == Service.id)
+             .outerjoin(User, Appointment.technician_id == User.id)
+             .filter(Appointment.status.in_([
+                AppointmentStatus.CONFIRMED,
+                AppointmentStatus.NO_SHOW_PENDING,
+                AppointmentStatus.CANCELLED,
+             ])))
+    if q:
+        query=query.filter(or_(
+            Customer.fullname.contains(q),
+            Customer.phone.contains(q),
+        ))
+    if date:
+        selected_date = dt.strptime(date, '%Y-%m-%d')
+        query = query.filter(
+            func.day(Appointment.start_time) == selected_date.day,
+            func.month(Appointment.start_time) == selected_date.month,
+            func.year(Appointment.start_time) == selected_date.year
+        )
+    if status:
+        query = query.filter(Appointment.status == status)
+    elif status is None:
+        query = query.filter(Appointment.status == AppointmentStatus.NO_SHOW_PENDING)
+    if booking_channel:
+        query = query.filter(Appointment.booking_channel == booking_channel)
+    return (query.order_by(Appointment.start_time,Appointment.id)
+                .paginate(page=page, per_page=12, error_out=False))
 
 def get_pending_appointments(q=None,date=None,page=1):
     query = db.session.query(
@@ -534,23 +564,16 @@ def confirm_appointment(appointment_id, technician_id):
         raise
 
 
-def cancel_appointment(appointment_id, reason=None):
-    """Lễ tân hủy lịch PENDING/CONFIRMED và gửi thông báo nếu khách có tài khoản."""
+def cancel_appointment(appointment_id):
     appointment = Appointment.query.get(appointment_id)
     if not appointment:
         raise ValueError("Không tìm thấy lịch hẹn.")
-    if appointment.status not in (AppointmentStatus.PENDING, AppointmentStatus.CONFIRMED):
+    if appointment.status not in (AppointmentStatus.PENDING,AppointmentStatus.CONFIRMED,AppointmentStatus.NO_SHOW_PENDING):
         raise ValueError("Chỉ có thể hủy lịch đang chờ xác nhận hoặc đã xác nhận.")
     try:
         appointment.status = AppointmentStatus.CANCELLED
         customer = Customer.query.get(appointment.customer_id)
-        content = "Lịch hẹn của bạn đã được hủy."
-        if reason and str(reason).strip():
-            content += " Lý do: " + str(reason).strip()[:150]
-        create_notification(
-            customer.id, "Lịch hẹn đã bị hủy", content,
-            appointment_id=appointment.id,
-        )
+        create_notification(customer.id, "Lịch hẹn đã bị hủy","Lịch hẹn đã bị hủy, cảm ơn quý khách.",appointment_id=appointment.id)
         db.session.commit()
         return appointment
     except Exception:
@@ -558,15 +581,14 @@ def cancel_appointment(appointment_id, reason=None):
         raise
 
 
-def reject_pending_appointment(appointment_id, reason=None):
-    """UC06: Từ chối yêu cầu đặt lịch online bằng trạng thái CANCELLED."""
+def reject_pending_appointment(appointment_id):
     appointment = Appointment.query.get(appointment_id)
     if not appointment:
         raise ValueError("Không tìm thấy yêu cầu đặt lịch.")
     if (appointment.status != AppointmentStatus.PENDING
             or appointment.booking_channel != BookingChannel.ONLINE):
         raise ValueError("Chỉ có thể từ chối yêu cầu đặt lịch online đang chờ.")
-    return cancel_appointment(appointment.id, reason or "Yêu cầu đặt lịch không được chấp nhận.")
+    return cancel_appointment(appointment.id)
 
 
 def create_walkin_appointment(fullname, phone, service_id, start_time, technician_id):

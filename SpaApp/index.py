@@ -2,9 +2,8 @@ from flask import render_template, request, redirect, abort, flash
 from flask_login import current_user, login_user, logout_user
 from sqlalchemy.exc import SQLAlchemyError
 from datetime import datetime as dt
-from datetime import datetime
 
-from SpaApp import app, login, db, admin, dao
+from SpaApp import app, login, db,admin, dao
 from SpaApp.models import User, Customer, UserRole, AppointmentStatus
 from SpaApp.utils import check_receptionist, check_cashier
 
@@ -416,12 +415,8 @@ def receptionist_index():
     min_date = dt.now().date().strftime("%Y-%m-%d")
     return render_template(
         "receptionist/index.html",
-        appointments=pagination.items,
-        pagination=pagination,
-        q=q,
-        date=date,
-        min_date=min_date
-    )
+        appointments=pagination.items,pagination=pagination,
+        q=q,date=date,min_date=min_date)
 
 
 # Xử lý lịch đặt có status pending
@@ -436,15 +431,13 @@ def receptionist_appointment_detail(appointment_id):
     if not detail:
         err_msg="Lỗi không lấy được chi tết đơn đặt #{:04d} !".format(appointment_id)
         return render_template("receptionist/index.html",err_msg=err_msg)
-
     technicians = []
     if detail["appointment"].status == AppointmentStatus.PENDING:
         try:
             technicians = dao.get_available_technicians(
                 detail["appointment"].start_time,
                 detail["appointment"].service_id,
-                exclude_appointment_id=appointment_id
-            )
+                exclude_appointment_id=appointment_id)
             succ_msg=f"Có {len(technicians)} kỹ thuật viên có thể tiếp nhận đơn đặt."
         except ValueError as ex:
             err_msg=str(ex)
@@ -454,62 +447,75 @@ def receptionist_appointment_detail(appointment_id):
     return render_template("receptionist/appointment_detail.html",
                            detail=detail,technicians=technicians,err_msg=err_msg,succ_msg=succ_msg)
 
-# Lấy danh sách kỹ thuật viên khả dụng
-@app.route("/receptionist/available-technicians")
+@app.route("/receptionist/appointments")
 def receptionist_available_technicians():
     if not check_receptionist():
-        return {"error": "Không có quyền truy cập"}, 403
-    try:
-        service_id = request.args.get("service_id")
-        start_time = datetime.strptime(request.args.get("start_time"),"%Y-%m-%dT%H:%M")
-        technicians = dao.get_available_technicians(start_time,service_id)
-        return {
-            "technicians": [
-                {
-                    "id": tech.id,
-                    "fullname": tech.fullname
-                }
-                for tech in technicians
-            ]
-        }
-    except (ValueError, TypeError) as ex:
-        return {"error": str(ex)}, 400
+        return redirect("/login")
+    q=request.args.get("q")
+    date = request.args.get("date")
+    page = request.args.get("page",default=1,type=int)
+    status = request.args.get("status")
+    booking_channel = request.args.get("booking_channel")
+    pagination = dao.get_appointments_for_processing(q=q,date=date,page=page,status=status,booking_channel=booking_channel)
+    return render_template("receptionist/appointments.html",
+                           appointments=pagination.items,pagination=pagination,
+                           q=q,date=date,status=status,booking_channel=booking_channel)
 
 # Xác nhận lịch đặt online và phân công kỹ thuật viên
 @app.route("/receptionist/appointment/<int:appointment_id>/confirm",methods=["POST"])
 def receptionist_confirm_appointment(appointment_id):
     if not check_receptionist():
         return redirect("/login")
+    err_msg = None
+    suc_msg = None
     try:
         technician_id = request.form.get("technician_id")
         dao.confirm_appointment(appointment_id,technician_id)
+        suc_msg = "Đã xác nhận đơn đặt #{:04d} !".format(appointment_id)
     except ValueError as ex:
         db.session.rollback()
         detail = dao.get_receptionist_appointment_detail(appointment_id)
         return render_template(
             "receptionist/appointment_detail.html",
-            detail=detail,
-            technicians=[],
-            err_msg=str(ex)
-        )
+            detail=detail,technicians=[],err_msg=str(ex))
     except SQLAlchemyError:
+        err_msg="Xử lý xác nhận đơn đặt thất bại!"
         db.session.rollback()
-    return redirect("/receptionist")
-
+        return render_template("receptionist/appointment_detail.html",err_msg=err_msg)
+    pagination = dao.get_pending_appointments(q=None,date='')
+    return render_template("receptionist/index.html",
+                           err_msg=err_msg,suc_msg=suc_msg,
+                           appointments=pagination.items,
+                           pagination=pagination)
 
 # Hủy lịch hẹn
 @app.route("/receptionist/appointments/<int:appointment_id>/cancel",methods=["POST"])
 def receptionist_cancel_appointment(appointment_id):
     if not check_receptionist():
         return redirect("/login")
+    err_msg = None
+    suc_msg = None
     try:
-        reason = request.form.get("reason")
-        dao.cancel_appointment(appointment_id,reason)
-    except ValueError:
+        dao.cancel_appointment(appointment_id)
+        suc_msg = "Hủy lịch hẹn #{:04d} thành công!".format(appointment_id)
+    except ValueError as ex:
         db.session.rollback()
+        err_msg = str(ex)
     except SQLAlchemyError:
         db.session.rollback()
-    return redirect("/receptionist")
+        err_msg = "Không thể hủy lịch hẹn, vui lòng thử lại!"
+    pagination = dao.get_appointments_for_processing()
+    return render_template(
+        "receptionist/appointments.html",
+        appointments=pagination.items,
+        pagination=pagination,
+        q=None,
+        date=None,
+        status=None,
+        booking_channel=None,
+        err_msg=err_msg,
+        suc_msg=suc_msg
+    )
 
 # Từ chối yêu cầu đặt lịch online
 @app.route("/receptionist/appointments/<int:appointment_id>/reject",methods=["POST"])
@@ -519,8 +525,7 @@ def receptionist_reject_appointment(appointment_id):
     err_msg = None
     suc_msg = None
     try:
-        reason = request.form.get("reason")
-        dao.reject_pending_appointment(appointment_id,reason)
+        dao.reject_pending_appointment(appointment_id)
         suc_msg = "Hủy yêu cầu mã đơn đặt #{:04d} thành công!".format(appointment_id)
     except ValueError as ex:
         db.session.rollback()
@@ -544,24 +549,46 @@ def receptionist_booking():
         return redirect("/login")
     err_msg = None
     suc_msg = None
+    customer = None
+    technicians = []
+    end_time = None
     services = dao.get_all_services()
-    if request.method == "POST":
-        try:
-            fullname = request.form.get("fullname")
-            phone = request.form.get("phone")
-            service_id = request.form.get("service_id")
-            technician_id = request.form.get("technician_id")
-            start_time = datetime.strptime(request.form.get("start_time"),"%Y-%m-%dT%H:%M")
-            dao.create_walkin_appointment(fullname,phone,service_id,start_time,technician_id)
-            suc_msg = "Tạo lịch hẹn thành công!"
-
-        except ValueError as ex:
-            db.session.rollback()
-            err_msg = str(ex)
-        except SQLAlchemyError:
-            db.session.rollback()
-            err_msg = "Không thể tạo lịch hẹn!"
-    return render_template("receptionist/booking.html",services=services,err_msg=err_msg,suc_msg=suc_msg)
+    min_date = dt.now().strftime("%Y-%m-%d")
+    action = request.values.get("action")
+    try:
+        if request.method == "GET" and action == "find_customer":
+            phone = request.args.get("phone")
+            if not phone:
+                raise ValueError("Vui lòng nhập số điện thoại.")
+            customer = dao.get_customer_by_phone(phone)
+            if not customer:
+                err_msg = "Chưa có hồ sơ khách hàng, vui lòng nhập họ tên."
+        elif request.method == "GET" and action == "check_technicians" or request.method == "POST":
+            service_id = request.values.get("service_id")
+            date = request.values.get("date")
+            time = request.values.get("time")
+            if not service_id or not date or not time:
+                raise ValueError("Vui lòng chọn dịch vụ, ngày và giờ hẹn.")
+            start_time = dt.strptime(f"{date} {time}", "%Y-%m-%d %H:%M")
+            if request.method == "GET":
+                technicians = dao.get_available_technicians(start_time, service_id)
+            else:
+                fullname = request.form.get("fullname")
+                phone = request.form.get("phone")
+                technician_id = request.form.get("technician_id")
+                dao.create_walkin_appointment(fullname, phone, service_id,start_time, technician_id)
+                suc_msg = "Tạo lịch hẹn và phân công thành công!"
+    except ValueError as ex:
+        db.session.rollback()
+        err_msg = str(ex)
+    except SQLAlchemyError:
+        db.session.rollback()
+        err_msg = "Đã xảy ra lỗi, vui lòng thử lại!"
+    return render_template("receptionist/booking.html",
+        services=services,customer=customer,technicians=technicians,min_date=min_date,
+        time_slots=dao.get_time_slots(),slot_step_minutes=dao.SLOT_MINUTES,
+        open_time=f"{dao.OPEN_HOUR:02d}:00",close_time=f"{dao.CLOSE_HOUR:02d}:00",
+        err_msg=err_msg,suc_msg=suc_msg)
 
 # CASHIER - THU NGÂN
 

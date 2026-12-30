@@ -37,46 +37,42 @@
 
     <div class="card shadow-sm mb-3">
         <div class="table-responsive">
-            <table class="table table-hover align-middle mb-0">
+            <table class="table table-hover align-middle">
                 <thead class="table-light">
                     <tr>
-                        <th scope="col" class="text-nowrap">Mã lịch</th>
-                        <th scope="col">Khách hàng / SĐT</th>
+                        <th scope="col">Mã lịch</th>
+                        <th scope="col">Khách hàng</th>
                         <th scope="col">Dịch vụ</th>
-                        <th scope="col" class="text-nowrap">Ngày hẹn</th>
-                        <th scope="col" class="text-nowrap">Giờ dự kiến</th>
-                        <th scope="col" class="text-nowrap">Trạng thái</th>
-                        <th scope="col" class="text-end">Thao tác</th>
+                        <th scope="col">Ngày hẹn</th>
+                        <th scope="col">Giờ dự kiến</th>
+                        <th scope="col">Trạng thái</th>
+                        <th scope="col">Thao tác</th>
                     </tr>
                 </thead>
                 <tbody>
                 {% for appointment in appointments %}
                     <tr>
-                        <td>#{{ "%04d"|format(appointment.appointment_id) }}</td>
+                        <td>#{{"%04d"|format(appointment.appointment_id)}}</td>
                         <td>
-                            <div>{{ appointment.fullname }}</div>
+                            <div>{{appointment.fullname}}</div>
                             <small class="text-muted">SĐT - {{appointment.phone}}</small>
                         </td>
-                        <td>{{ appointment.service_name }}</td>
-                        <td>{{ appointment.start_time.strftime('%d/%m/%Y') }}</td>
+                        <td>{{appointment.service_name}}</td>
+                        <td>{{appointment.start_time.strftime('%d/%m/%Y')}}</td>
                         <td>
-                            {{ appointment.start_time.strftime('%H:%M') }}
-                            - {{ appointment.end_time.strftime('%H:%M') }}
+                            {{appointment.start_time.strftime('%H:%M')}} - {{appointment.end_time.strftime('%H:%M')}}
                         </td>
                         <td>
                             <span class="badge bg-warning text-dark">Chờ xác nhận</span>
                         </td>
-                        <td class="text-end">
+                        <td>
                             <a href="/receptionist/appointments/{{appointment.appointment_id}}"
                                class="btn btn-success btn-sm">
                                 Xử lý
                             </a>
-                            <form method="POST"
-                                  action="/receptionist/appointments/{{ appointment.appointment_id }}/reject"
-                                  class="d-inline">
-                                <button type="submit" class="btn btn-danger btn-sm">
-                                    Từ chối
-                                </button>
+                            <form method="POST" class="d-inline"
+                                  action="/receptionist/appointments/{{ appointment.appointment_id }}/reject">
+                                <button type="submit" class="btn btn-danger btn-sm">Từ chối</button>
                             </form>
                         </td>
                     </tr>
@@ -128,5 +124,5 @@
             </ul>
         </nav>
         {% endif %}
-    </div>
+</div>
 {%endblock%}

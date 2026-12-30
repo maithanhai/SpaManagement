@@ -71,9 +71,9 @@
                             {% elif appointment.status.name == 'COMPLETED' %}
                             <span class="badge bg-success">Hoàn thành</span>
                             {% elif appointment.status.name == 'CANCELLED' %}
-                            <span class="badge bg-secondary">Đã hủy</span>
+                            <span class="badge bg-danger">Đã hủy</span>
                             {% elif appointment.status.name == 'NO_SHOW_PENDING' %}
-                            <span class="badge bg-danger">Chờ xử lý vắng mặt</span>
+                            <span class="badge bg-warning">Chờ xử lý vắng mặt</span>
                             {% endif %}
                         </dd>
                     </dl>
