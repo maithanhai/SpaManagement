@@ -24,11 +24,8 @@ def index():
     page = request.args.get('page',type=int)
     pagination = dao.load_services(q=q, cate_id=cate_id, page=page)
     return render_template("customer/index.html",
-                           services=pagination.items,
-                           pagination=pagination,
-                           cates=dao.load_categories(),
-                           q=q,
-                           cate_id=cate_id)
+                           services=pagination.items,pagination=pagination,
+                           cates=dao.load_categories(), q=q, cate_id=cate_id)
 
 @app.route("/login", methods = ['get','post'])
 def login_my_user():
@@ -42,7 +39,6 @@ def login_my_user():
         if user:
             login_user(user)
             return redirect('/')
-
         err_msg = 'Tài khoản hoặc mật khẩu không chính xác!'
     return render_template('auth/login.html', err_msg = err_msg)
 
@@ -61,16 +57,11 @@ def register_my_user():
         if dao.get_user_by_username(username):
             err_msg = "Tài khoản đã tồn tại!"
             return render_template('auth/register.html',
-                                   err_msg=err_msg,
-                                   phone=phone,
-                                   fullname=fullname)
+                                   err_msg=err_msg,phone=phone, fullname=fullname)
         if password != confirm_password:
             err_msg = "Mật khẩu xác nhận không khớp"
             return render_template('auth/register.html',
-                                   err_msg=err_msg,
-                                   fullname=fullname,
-                                   username=username,
-                                   phone=phone)
+                                   err_msg=err_msg,fullname=fullname,username=username,phone=phone)
         else:
             u=dao.add_user(fullname,username,password)
             cus = Customer(fullname=fullname, phone=phone, user_id=u.id)
@@ -189,16 +180,13 @@ def book_appointment():
     service_id = (request.form.get("service_id") or request.args.get("service_id") or "").strip()
     date_str = request.form.get("date", "").strip()
     time_str = request.form.get("time", "").strip()
-
     if service_id and not cate_id:
         sv = dao.get_service_by_id(service_id)
         if sv:
             cate_id = str(sv.category_id)
-
     services = dao.get_all_services(cate_id=cate_id if cate_id.isdigit() else None)
     err_msg = None
     suc_msg = None
-
     if not cus:
         err_msg = "Không tìm thấy hồ sơ khách hàng."
     elif request.method == 'POST':
@@ -207,7 +195,6 @@ def book_appointment():
             start_time = dt.strptime(f"{date_str} {time_str}", "%Y-%m-%d %H:%M")
         except ValueError:
             start_time = None
-
         if not service:
             err_msg = "Vui lòng chọn dịch vụ!"
         elif not start_time:
@@ -223,7 +210,6 @@ def book_appointment():
             except SQLAlchemyError:
                 db.session.rollback()
                 err_msg = "Đặt lịch thất bại, vui lòng thử lại!"
-
     return render_template("customer/book_appointment.html",
                            cates=cates, services=services, time_slots=time_slots,
                            cate_id=cate_id, service_id=service_id,
@@ -406,6 +392,7 @@ def submit_service_record(appointment_id):
         note = ""
         feedback = ""
     except ValueError as ex:
+        db.session.rollback()
         err_msg = str(ex)
     except SQLAlchemyError:
         db.session.rollback()
@@ -448,8 +435,10 @@ def receptionist_appointment_detail(appointment_id):
 
     detail = dao.get_receptionist_appointment_detail(appointment_id)
     if not detail:
+        pagination = dao.get_pending_appointments()
         err_msg="Lỗi không lấy được chi tết đơn đặt #{:04d} !".format(appointment_id)
-        return render_template("receptionist/index.html",err_msg=err_msg)
+        return render_template("receptionist/index.html",
+                               err_msg=err_msg,pagination=pagination,appointments=pagination.items)
     technicians = []
     if detail["appointment"].status == AppointmentStatus.PENDING:
         try:
@@ -500,12 +489,12 @@ def receptionist_confirm_appointment(appointment_id):
     except SQLAlchemyError:
         err_msg="Xử lý xác nhận đơn đặt thất bại!"
         db.session.rollback()
-        return render_template("receptionist/appointment_detail.html",err_msg=err_msg)
+        detail = dao.get_receptionist_appointment_detail(appointment_id)
+        return render_template("receptionist/appointment_detail.html",err_msg=err_msg,detail=detail)
     pagination = dao.get_pending_appointments(q=None,date='')
     return render_template("receptionist/index.html",
                            err_msg=err_msg,suc_msg=suc_msg,
-                           appointments=pagination.items,
-                           pagination=pagination)
+                           appointments=pagination.items,pagination=pagination)
 
 # Hủy lịch hẹn
 @app.route("/receptionist/appointments/<int:appointment_id>/cancel",methods=["POST"])
@@ -527,13 +516,7 @@ def receptionist_cancel_appointment(appointment_id):
     return render_template(
         "receptionist/appointments.html",
         appointments=pagination.items,
-        pagination=pagination,
-        q=None,
-        date=None,
-        status=None,
-        booking_channel=None,
-        err_msg=err_msg,
-        suc_msg=suc_msg
+        pagination=pagination,err_msg=err_msg,suc_msg=suc_msg
     )
 
 # Từ chối yêu cầu đặt lịch online
@@ -555,10 +538,8 @@ def receptionist_reject_appointment(appointment_id):
     pagination = dao.get_pending_appointments()
     return render_template(
         "receptionist/index.html",
-        appointments=pagination.items,
-        pagination=pagination,
-        err_msg=err_msg,
-        suc_msg=suc_msg
+        appointments=pagination.items, pagination=pagination,
+        err_msg=err_msg,suc_msg=suc_msg
     )
 
 # Tạo lịch hẹn cho khách vãng lai
@@ -570,7 +551,6 @@ def receptionist_booking():
     suc_msg = None
     customer = None
     technicians = []
-    end_time = None
     services = dao.get_all_services()
     min_date = dt.now().strftime("%Y-%m-%d")
     action = request.values.get("action")
@@ -616,54 +596,51 @@ def receptionist_booking():
 def cashier_index():
     if not check_cashier():
         return redirect("/login")
-    keyword = request.args.get("keyword", "").strip()
-    payment_status = request.args.get("payment_status", "")
+    keyword = request.args.get("keyword")
+    payment_status = request.args.get("payment_status")
     try:
-        bills = dao.search_bills(keyword=keyword,payment_status=payment_status or None)
+        bills = dao.search_bills(keyword=keyword,payment_status=payment_status)
     except (KeyError, ValueError):
         bills = dao.search_bills(keyword=keyword)
     return render_template("cashier/index.html",bills=bills,keyword=keyword,payment_status=payment_status)
 
 # Xem chi tiết hóa đơn
-@app.route("/cashier/bill/<int:bill_id>")
+@app.route("/cashier/bills/<int:bill_id>")
 def cashier_bill_detail(bill_id):
     if not check_cashier():
         return redirect("/login")
     detail = dao.get_bill_detail(bill_id)
     if not detail:
         return redirect("/cashier")
-    return render_template("cashier/bill_detail.html",detail=detail)
-
-# Tính thử hóa đơn trước khi thanh toán
-@app.route("/cashier/bill/<int:bill_id>/calculate",methods=["POST"])
-def cashier_calculate_bill(bill_id):
-    if not check_cashier():
-        return redirect("/login")
-    try:
-        discount_percent = request.form.get("discount_percent", 0)
-        amounts = dao.calculate_bill(bill_id,discount_percent)
-        detail = dao.get_bill_detail(bill_id)
-        return render_template("cashier/bill_detail.html",detail=detail,amounts=amounts)
-    except ValueError as ex:
-        db.session.rollback()
-        return render_template("cashier/bill_detail.html",detail=dao.get_bill_detail(bill_id),err_msg=str(ex))
+    config = dao.get_system_config() if detail["bill"].payment_status.name == "UNPAID" else None
+    return render_template("cashier/bill_detail.html",detail=detail,config=config)
 
 # Xác nhận thanh toán
 @app.route("/cashier/bills/<int:bill_id>/pay",methods=["POST"])
 def cashier_confirm_payment(bill_id):
     if not check_cashier():
         return redirect("/login")
+    err_msg = None
+    suc_msg = None
     try:
         discount_percent = request.form.get("discount_percent", 0)
         payment_method = request.form.get("payment_method")
         dao.confirm_payment(bill_id,current_user.id,payment_method,discount_percent)
-        return redirect("/cashier")
+        suc_msg="Thanh toán thành công hóa đơn #{:04d}".format(bill_id)
+        bills=dao.search_bills()
+        return render_template("cashier/index.html",bills=bills,suc_msg=suc_msg)
     except ValueError as ex:
         db.session.rollback()
-        return render_template("cashier/bill_detail.html",detail=dao.get_bill_detail(bill_id),err_msg=str(ex))
+        err_msg = str(ex)
     except SQLAlchemyError:
         db.session.rollback()
-        return render_template("cashier/bill_detail.html",detail=dao.get_bill_detail(bill_id),err_msg="Thanh toán thất bại. Vui lòng thử lại!")
+        err_msg = "Thanh toán thất bại. Vui lòng thử lại!"
+    detail = dao.get_bill_detail(bill_id)
+    if not detail:
+        return redirect("/cashier")
+    config = dao.get_system_config() if detail["bill"].payment_status.name == "UNPAID" else None
+    return render_template("cashier/bill_detail.html",
+                           detail=detail,config=config,err_msg=err_msg)
 
 if __name__=="__main__":
     app.run(debug=True, port=5001)

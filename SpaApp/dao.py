@@ -142,9 +142,7 @@ def get_customer_appointments(customer_id):
         .outerjoin(User, Appointment.technician_id == User.id)
         .filter(Appointment.customer_id == customer_id)
         .order_by(Appointment.start_time.desc(), Appointment.id.desc())
-        .all()
-    )
-
+        .all())
 
 def get_customer_appointment_detail(customer_id, appointment_id):
     appointment = Appointment.query.filter_by(id=appointment_id, customer_id=customer_id).first()
@@ -521,7 +519,6 @@ def get_receptionist_appointment_detail(appointment_id):
         "technician": technician,
     }
 
-
 def _get_appointment_time_range(service, start_time):
     if not isinstance(start_time, dt):
         raise ValueError("Thời gian hẹn không hợp lệ.")
@@ -533,7 +530,7 @@ def _get_appointment_time_range(service, start_time):
     if (start_time.date() != end_time.date()
             or start_time.time() < time(OPEN_HOUR, 0)
             or end_time.time() > time(CLOSE_HOUR, 0)):
-        raise ValueError(f"Spa chỉ nhận lịch từ {OPEN_HOUR:02d}:00 đến {CLOSE_HOUR:02d}:00.")
+        raise ValueError(f"Dịch vụ chỉ nhận lịch từ {OPEN_HOUR:02d}:00 đến {CLOSE_HOUR:02d}:00.")
     return end_time
 
 
@@ -581,7 +578,7 @@ def get_available_technicians(start_time, service_id, exclude_appointment_id=Non
 
 
 def confirm_appointment(appointment_id, technician_id):
-    """UC06: Gán KTV, xác nhận lịch online và gửi thông báo cho khách có tài khoản."""
+    #UC06: Gán KTV, xác nhận lịch online và gửi thông báo cho khách có tài khoản
     try:
         appointment_id = int(appointment_id)
         technician_id = int(technician_id)
@@ -652,7 +649,7 @@ def reject_pending_appointment(appointment_id):
 
 
 def create_walkin_appointment(fullname, phone, service_id, start_time, technician_id):
-    """UC05: Tạo lịch khách vãng lai; bắt buộc chọn KTV còn khả dụng."""
+    #UC05: Tạo lịch khách vãng lai,chọn KTV còn khả dụng.
     try:
         service_id = int(service_id)
         technician_id = int(technician_id)
@@ -692,13 +689,6 @@ def create_walkin_appointment(fullname, phone, service_id, start_time, technicia
         db.session.rollback()
         raise
 
-
-def get_no_show_pending_appointments():
-    """UC07: Lấy lịch được đánh dấu chờ lễ tân xác nhận khách không đến."""
-    return get_receptionist_appointments(status=AppointmentStatus.NO_SHOW_PENDING)
-
-
-
 # UC12-UC14: NGHIỆP VỤ THU NGÂN (Cashier)
 # Phiếu hóa đơn đã được tạo ở UC11 khi kỹ thuật viên lập ServiceRecord.
 # Thu ngân chỉ tra cứu, tính lại giảm giá/VAT và xác nhận thanh toán.
@@ -713,29 +703,23 @@ def _bill_query():
             .join(Service, Appointment.service_id == Service.id))
 
 
-def get_all_bills(payment_status=None):
-    query = _bill_query()
-    if payment_status:
-        if isinstance(payment_status, str):
-            payment_status = PaymentStatus[payment_status]
-        query = query.filter(Bill.payment_status == payment_status)
-    return query.order_by(Bill.created_at.desc(), Bill.id.desc()).all()
-
-
 def search_bills(keyword=None, payment_status=None):
-    """UC12: Tìm hóa đơn theo mã hóa đơn, tên hoặc số điện thoại khách hàng."""
+    #UC12: Tìm hóa đơn theo tên hoặc số điện thoại khách hàng
     query = _bill_query()
     if keyword is not None and str(keyword).strip():
         keyword = str(keyword).strip()
-        filters = [Customer.fullname.contains(keyword), Customer.phone.contains(keyword)]
-        if keyword.isdigit():
-            filters.append(Bill.id == int(keyword))
-        query = query.filter(or_(*filters))
+        query = query.filter(or_(
+            Customer.fullname.contains(keyword),
+            Customer.phone.contains(keyword)
+        ))
     if payment_status:
         if isinstance(payment_status, str):
             payment_status = PaymentStatus[payment_status]
         query = query.filter(Bill.payment_status == payment_status)
     return query.order_by(Bill.created_at.desc(), Bill.id.desc()).all()
+
+def get_system_config():
+    return SystemConfig.query.order_by(SystemConfig.id.desc()).first()
 
 
 def get_bill_detail(bill_id):
@@ -774,7 +758,6 @@ def calculate_bill(bill_id, discount_percent=0):
         raise ValueError(
             f"Mức giảm giá phải từ 0 đến {config.max_discount_percent}%."
         )
-
     service_price = float(bill.service_price)
     discount_amount = round(service_price * discount_percent / 100, 2)
     taxable_amount = service_price - discount_amount
