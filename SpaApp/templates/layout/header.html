@@ -69,7 +69,7 @@
 
             <!-- Tim kiem -->
             {% if not current_user.is_authenticated or current_user.role.name == 'CUSTOMER' %}
-            <form class="d-flex me-lg-3 mb-2 mb-lg-0">
+            <form class="d-flex me-lg-3 mb-2 mb-lg-0" action="/">
                 {%if request.args.get('cate_id')%}
                 <input type="hidden" name="cate_id" value="{{ request.args.get('cate_id') }}">
                 {%endif%}

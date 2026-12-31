@@ -1,0 +1,147 @@
+{% extends 'layout/base.html' %}
+
+{% set unpaid = detail.bill.payment_status.name == 'UNPAID' %}
+{% block title %}{% if unpaid %}Thanh toán hóa đơn{% else %}Chi tiết hóa đơn{% endif %}{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+    <h3 class="fw-bold mb-4">
+        {% if unpaid %}Thanh toán hóa đơn{% else %}Chi tiết hóa đơn{% endif %}
+        #{{ "%04d"|format(detail.bill.id) }}
+    </h3>
+
+    {% if err_msg %}
+    <div class="alert alert-danger">{{ err_msg }}</div>
+    {% elif suc_msg %}
+    <div class="alert alert-success">{{ suc_msg }}</div>
+    {% endif %}
+
+    {% if unpaid and not config %}
+    <div class="alert alert-danger">Chưa có cấu hình VAT và mức giảm giá tối đa. Không thể thanh toán.</div>
+    {% endif %}
+
+    {% if unpaid %}
+    <form id="cashier-payment-form" method="POST" action="/cashier/bills/{{detail.bill.id}}/pay"
+          data-service-price="{{detail.bill.service_price}}"
+          data-vat-percent="{{config.vat_percent if config else ''}}">
+    {% endif %}
+        <div class="row g-4">
+            <div class="col-lg-7">
+                <div class="card shadow-sm">
+                    <div class="card-body p-4">
+                        <dl class="row mb-0">
+
+                            <dt class="col-sm-5 text-muted fw-normal">Khách hàng</dt>
+                            <dd class="col-sm-7">{{ detail.customer.fullname }}</dd>
+
+                            <dt class="col-sm-5 text-muted fw-normal">Số điện thoại</dt>
+                            <dd class="col-sm-7">{{ detail.customer.phone }}</dd>
+
+                            <dt class="col-sm-5 text-muted fw-normal">Dịch vụ</dt>
+                            <dd class="col-sm-7">{{ detail.service.name }}</dd>
+
+                            <dt class="col-sm-5 text-muted fw-normal">Kỹ thuật viên</dt>
+                            <dd class="col-sm-7">{{ detail.technician.fullname if detail.technician else '-' }}</dd>
+
+                            <dt class="col-sm-5 text-muted fw-normal">Ngày tạo</dt>
+                            <dd class="col-sm-7">{{ detail.bill.created_at.strftime('%d/%m/%Y %H:%M') }}</dd>
+
+                            <dt class="col-sm-5 text-muted fw-normal">Giá dịch vụ</dt>
+                            <dd class="col-sm-7">{{ "{:,.0f}".format(detail.bill.service_price|float).replace(",", ".") }} VNĐ</dd>
+                        </dl>
+
+                        {% if unpaid %}
+                        <div class="mb-3">
+                            <label for="discount_percent" class="form-label">
+                                Giảm giá (tối đa {{ config.max_discount_percent if config else '-' }}%)
+                            </label>
+                            <div class="input-group">
+                                <input type="number" class="form-control" id="discount_percent" name="discount_percent"
+                                       min="0" step="1" {% if config %}max="{{ config.max_discount_percent }}"{% endif %}
+                                       value="{{ request.form.get('discount_percent', detail.bill.discount_percent) }}"
+                                       aria-describedby="discount-error" required {% if not config %}disabled{% endif %}>
+                                <span class="input-group-text">%</span>
+                            </div>
+                            <div id="discount-error" class="text-danger small mt-1" role="alert" hidden></div>
+                        </div>
+                        {% endif %}
+
+                        <dl class="row mb-0">
+                            <dt class="col-sm-5 text-muted fw-normal">
+                                Tiền giảm giá{% if not unpaid %} ({{ detail.bill.discount_percent }}%){% endif %}
+                            </dt>
+                            <dd class="col-sm-7">
+                                {% if unpaid %}<span id="discount-amount" aria-live="polite">—</span>
+                                {% else %}{{ "{:,.0f}".format(detail.bill.discount_amount|float).replace(",", ".") }} VNĐ{% endif %}
+                            </dd>
+
+                            <dt class="col-sm-5 text-muted fw-normal">
+                                VAT ({% if unpaid %}{{ config.vat_percent if config else '-' }}{% else %}{{ detail.bill.vat_percent }}{% endif %}%)
+                            </dt>
+                            <dd class="col-sm-7 mb-0">
+                                {% if unpaid %}<span id="vat-amount" aria-live="polite">—</span>
+                                {% else %}{{ "{:,.0f}".format(detail.bill.vat_amount|float).replace(",", ".") }} VNĐ{% endif %}
+                            </dd>
+                        </dl>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-lg-5">
+                <div class="card shadow-sm">
+                    <div class="card-body p-4">
+                        <h5 class="fw-bold mb-3">Tổng thanh toán</h5>
+                        <p class="fs-4 fw-bold text-success mb-4">
+                            {% if unpaid %}<span id="total-amount" aria-live="polite">—</span>
+                            {% else %}{{"{:,.0f}".format(detail.bill.total_amount|float).replace(",", ".")}} VNĐ{% endif %}
+                        </p>
+
+                        {% if unpaid %}
+                        <fieldset class="mb-4" {% if not config %}disabled{% endif %}>
+                            <legend class="form-label fs-6">Phương thức thanh toán</legend>
+                            {% set payment_method = request.form.get('payment_method', 'CASH') %}
+                            <div class="form-check form-check-inline">
+                                <input type="radio" class="form-check-input" id="payment_cash" name="payment_method"
+                                       value="CASH" {% if payment_method == 'CASH' %}checked{% endif %} required>
+                                <label class="form-check-label" for="payment_cash">Tiền mặt</label>
+                            </div>
+                            <div class="form-check form-check-inline">
+                                <input type="radio" class="form-check-input" id="payment_transfer" name="payment_method"
+                                       value="TRANSFER" {% if payment_method == 'TRANSFER' %}checked{% endif %} required>
+                                <label class="form-check-label" for="payment_transfer">Chuyển khoản</label>
+                            </div>
+                        </fieldset>
+                        <div class="d-flex flex-wrap gap-2">
+                            <button type="submit" id="confirm-payment" class="btn btn-success" disabled>Xác nhận thanh toán</button>
+                            <a href="/cashier" class="btn btn-outline-secondary">Quay lại</a>
+                        </div>
+                        {% else %}
+                        <span class="badge bg-success mb-3">Đã thanh toán</span>
+                        <dl class="row">
+                            {% if detail.bill.payment_method %}
+                            <dt class="col-sm-5 text-muted fw-normal">Phương thức</dt>
+                            <dd class="col-sm-7">{% if detail.bill.payment_method.name == 'CASH' %}Tiền mặt{% elif detail.bill.payment_method.name == 'TRANSFER' %}Chuyển khoản{% endif %}</dd>
+                            {% endif %}
+                            {% if detail.bill.paid_at %}
+                            <dt class="col-sm-5 text-muted fw-normal">Ngày thanh toán</dt>
+                            <dd class="col-sm-7">{{ detail.bill.paid_at.strftime('%d/%m/%Y %H:%M') }}</dd>
+                            {% endif %}
+                            {% if detail.cashier %}
+                            <dt class="col-sm-5 text-muted fw-normal">Thu ngân</dt>
+                            <dd class="col-sm-7">{{ detail.cashier.fullname }}</dd>
+                            {% endif %}
+                        </dl>
+                        <a href="/cashier" class="btn btn-outline-secondary">Quay lại</a>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    {% if unpaid %}
+    </form>
+    {% if config %}
+    <script src="/static/js/cashier_bill.js" defer></script>
+    {% endif %}
+    {% endif %}
+</div>
+{% endblock %}

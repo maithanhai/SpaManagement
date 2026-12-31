@@ -1,6 +1,96 @@
 {%extends 'layout/base.html'%}
 
-{%block title%}Thu ngân{%endblock%}
+{%block title%}Quản lý hóa đơn{%endblock%}
 {%block content%}
+<div class="container py-4">
+    <div class="d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-2 mb-4">
+        <h3 class="fw-bold mb-0">
+            Quản lý hóa đơn
+        </h3>
+    </div>
 
+    {% if err_msg %}
+    <div class="alert alert-danger">{{err_msg}}</div>
+    {% elif suc_msg %}
+    <div class="alert alert-success">{{ suc_msg }}</div>
+    {% endif %}
+
+    <div class="card shadow-sm mb-4">
+        <div class="card-body">
+            <form method="GET" action="/cashier" class="row g-3 align-items-end">
+                <div class="col-md-4 col-lg-3">
+                    <label for="keyword" class="form-label fw-semibold">Tên hoặc SĐT khách hàng:</label>
+                    <input type="text" class="form-control" id="keyword" name="keyword"
+                           value="{{keyword or ''}}" placeholder="Nhập tên hoặc SĐT khách hàng...">
+                </div>
+                <div class="col-md-6 col-lg-3">
+                    <label for="payment_status" class="form-label fw-semibold">Trạng thái</label>
+                    <select class="form-select" id="payment_status" name="payment_status">
+                        <option value="">--Tất cả trạng thái--</option>
+                        <option value="UNPAID" {% if payment_status == 'UNPAID' %}selected{% endif %}>Chưa thanh toán</option>
+                        <option value="PAID" {% if payment_status == 'PAID' %}selected{% endif %}>Đã thanh toán</option>
+                    </select>
+                </div>
+                <div class="col-lg-auto d-flex gap-2">
+                    <button type="submit" class="btn btn-success">Lọc</button>
+                    <a href="/cashier" class="btn btn-outline-secondary">Xóa bộ lọc</a>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="card shadow-sm mb-3">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle">
+                <thead class="table-light">
+                    <tr>
+                        <th scope="col">Mã hóa đơn</th>
+                        <th scope="col">Khách hàng</th>
+                        <th scope="col">Dịch vụ</th>
+                        <th scope="col">Ngày tạo</th>
+                        <th scope="col">Tổng tiền</th>
+                        <th scope="col">Trạng thái</th>
+                        <th scope="col">Thao tác</th>
+                    </tr>
+                </thead>
+                <tbody>
+                {% for bill,service_record,appointment,customer,service in bills %}
+                    <tr>
+                        <td>#{{"%04d"|format(bill.id)}}</td>
+                        <td>
+                            <div>{{customer.fullname}}</div>
+                            <small class="text-muted">SĐT - {{customer.phone}}</small>
+                        </td>
+                        <td>{{service.name}}</td>
+                        <td>{{bill.created_at.strftime('%d/%m/%Y')}}</td>
+                        <td>
+                            {{"{:,.0f}".format(bill.total_amount|float).replace(",", ".")}} VNĐ
+                        </td>
+                        <td>
+                            {% if bill.payment_status.name == 'PAID' %}
+                            <span class="badge bg-primary">Đã thanh toán</span>
+                            {% elif bill.payment_status.name == 'UNPAID' %}
+                            <span class="badge bg-warning">Chưa thanh toán</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {%if bill.payment_status.name == 'UNPAID'%}
+                            <a href="/cashier/bills/{{bill.id}}" class="btn btn-success btn-sm">Xử lý</a>
+                            {%else%}
+                            <a href="/cashier/bills/{{bill.id}}" class="btn btn-success btn-sm">Xem chi tiết</a>
+                            {%endif%}
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="7" class="text-center text-muted py-4">
+                            Không tìm thấy hóa đơn thanh toán phù hợp.
+                        </td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
 {%endblock%}
