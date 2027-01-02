@@ -6,7 +6,7 @@ from sqlalchemy import func, and_, or_
 from datetime import datetime as dt, time, timedelta
 from SpaApp import db, app
 from SpaApp.models import User, UserRole, Category, Service, Customer, Bill, Appointment, ServiceRecord, PaymentStatus, \
-    AppointmentStatus, SystemConfig, BookingChannel, Notification
+    AppointmentStatus, SystemConfig, BookingChannel, Notification, PaymentMethod
 
 OPEN_HOUR = 8
 CLOSE_HOUR = 20
@@ -422,9 +422,9 @@ def get_technician_service_records(technician_id):
     )
 
 
-# UC05-UC08: NGHIỆP VỤ LỄ TÂN (Receptionist)
+# Lễ tân
 def get_receptionist_appointments(status=None, booking_channel=None):
-    """Danh sách lịch hẹn kèm khách hàng, dịch vụ và kỹ thuật viên."""
+    #Ds lic hen, khach hang, ky thuat vien
     query = (db.session.query(Appointment, Customer, Service, User)
              .join(Customer, Appointment.customer_id == Customer.id)
              .join(Service, Appointment.service_id == Service.id)
@@ -689,12 +689,8 @@ def create_walkin_appointment(fullname, phone, service_id, start_time, technicia
         db.session.rollback()
         raise
 
-# UC12-UC14: NGHIỆP VỤ THU NGÂN (Cashier)
-# Phiếu hóa đơn đã được tạo ở UC11 khi kỹ thuật viên lập ServiceRecord.
-# Thu ngân chỉ tra cứu, tính lại giảm giá/VAT và xác nhận thanh toán.
 
-
-
+#Thu ngan
 def _bill_query():
     return (db.session.query(Bill, ServiceRecord, Appointment, Customer, Service)
             .join(ServiceRecord, Bill.service_record_id == ServiceRecord.id)
@@ -741,7 +737,6 @@ def get_bill_detail(bill_id):
 
 
 def calculate_bill(bill_id, discount_percent=0):
-    """UC13-UC14: Tính giảm giá, VAT và tổng tiền; chưa ghi nhận thanh toán."""
     bill = Bill.query.get(bill_id)
     if not bill:
         raise ValueError("Không tìm thấy hóa đơn.")
@@ -775,7 +770,7 @@ def calculate_bill(bill_id, discount_percent=0):
 
 
 def confirm_payment(bill_id, cashier_id, payment_method, discount_percent=0):
-    """UC13: Ghi nhận phương thức thanh toán, cập nhật hóa đơn và báo khách."""
+    #ghi nhan pttt, update bill, add notification
     cashier = User.query.filter_by(
         id=cashier_id, role=UserRole.CASHIER, is_active=True
     ).first()
@@ -787,8 +782,7 @@ def confirm_payment(bill_id, cashier_id, payment_method, discount_percent=0):
     if bill.payment_status != PaymentStatus.UNPAID:
         raise ValueError("Hóa đơn này không ở trạng thái chờ thanh toán.")
 
-    # Chấp nhận enum hoặc chuỗi CASH/TRANSFER từ form.
-    from SpaApp.models import PaymentMethod
+    # Chi CASH hoac TRANSFER
     if isinstance(payment_method, str):
         try:
             payment_method = PaymentMethod[payment_method.strip().upper()]

@@ -1,9 +1,14 @@
 from datetime import datetime
 
+import cloudinary.uploader
 from flask_admin import Admin, AdminIndexView, expose, BaseView
+from flask_admin._types import T_ORM_MODEL
 from flask_admin.contrib.sqla import ModelView
 from flask_admin.theme import Bootstrap4Theme
 from flask_login import current_user, logout_user
+from wtforms import Form, FloatField
+from wtforms.fields.simple import FileField
+
 from SpaApp import app, db, dao
 from flask import redirect, request
 
@@ -27,6 +32,25 @@ class MyServiceView(AuthenticatedModelView):
     column_searchable_list = ['name', 'price']
     column_filters = ['name']
 
+    form_excluded_columns = ['image']
+    form_overrides = {
+        'price': FloatField
+    }
+    form_extra_fields = {
+        'image_upload':FileField(
+            'Ảnh dịch vụ',
+            render_kw={'accept': 'image/*'},
+        )
+    }
+    def _on_model_change(self, form: Form, model: T_ORM_MODEL, is_created: bool) -> None:
+        image=form.image_upload.data
+        if image and image.filename:
+            result = cloudinary.uploader.upload(
+                image,
+                folder='spa/services',
+                resource_type='image'
+            )
+            model.image = result['secure_url']
 
 class MyAdminIndexView(AdminIndexView):
     @expose("/", methods=["GET", "POST"])
@@ -47,10 +71,7 @@ class MyAdminIndexView(AdminIndexView):
             total_revenue=total_revenue,
             stats_channel=stats_channel,
             stats_technician=stats_technician,
-            month=month,
-            year=year,
-            current_year=now.year,
-        )
+            month=month,year=year,current_year=now.year)
 
     def is_accessible(self) -> bool:
         return current_user.is_authenticated and current_user.role == UserRole.MANAGER
@@ -67,11 +88,7 @@ class MySystemConfigView(AuthenticatedModelView):
         'updated_at': 'Thời gian cập nhật',
         'updated_by': 'Người cập nhật'
     }
-    form_columns = [
-        'vat_percent',
-        'max_discount_percent',
-        'max_appointment_per_tech_per_day',
-    ]
+    form_columns = ['vat_percent','max_discount_percent','max_appointment_per_tech_per_day']
 
     def _on_model_change(self, form, model, is_created) -> None:
         model.updated_by = current_user.id
