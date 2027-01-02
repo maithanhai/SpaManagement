@@ -104,3 +104,5 @@ admin.add_view(MyCategoryView(Category, db.session))
 admin.add_view(MyServiceView(Service, db.session))
 admin.add_view(MySystemConfigView(SystemConfig, db.session))
 admin.add_view(MyLogoutView(name="Logout", url="/admin/logout"))
+
+from SpaApp import index, admin
