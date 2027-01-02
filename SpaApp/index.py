@@ -407,7 +407,7 @@ def submit_service_record(appointment_id):
 
 
 
-# RECEPTIONIST - LỄ TÂN
+#Le tan
 
 # Trang yêu cầu đặt lịch
 @app.route("/receptionist")
@@ -589,7 +589,7 @@ def receptionist_booking():
         open_time=f"{dao.OPEN_HOUR:02d}:00",close_time=f"{dao.CLOSE_HOUR:02d}:00",
         err_msg=err_msg,suc_msg=suc_msg)
 
-# CASHIER - THU NGÂN
+#Thu ngan
 
 # Danh sách và tìm kiếm hóa đơn
 @app.route("/cashier")
